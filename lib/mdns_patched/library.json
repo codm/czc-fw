@@ -1,0 +1,11 @@
+{
+  "name": "mdns_patched",
+  "version": "4.4.5-czc1",
+  "description": "ESP-IDF v4.4 mDNS component with backported NULL check in _mdns_remove_scheduled_answer (codm/czc-fw#15). Overrides the prebuilt libmdns.a of arduino-esp32 2.0.x.",
+  "license": "Apache-2.0",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "build": {
+    "libArchive": false
+  }
+}
