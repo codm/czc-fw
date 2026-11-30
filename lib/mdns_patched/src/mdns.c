@@ -1503,7 +1503,7 @@ static void _mdns_remove_scheduled_answer(mdns_if_t tcpip_if, mdns_ip_protocol_t
             mdns_out_answer_t *a = q->answers;
             // czc-fw patch: q->answers can be NULL once all answers of a
             // delayed packet have been removed. Backport of the NULL check
-            // from espressif/mdns >= 1.2.0 (see codm/czc-fw#15).
+            // from espressif/mdns >= 1.1.0 (commit 4fa3023, see codm/czc-fw#15).
             if (a) {
                 if (a->type == type && a->service == service->service) {
                     q->answers = q->answers->next;
