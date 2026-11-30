@@ -1,5 +1,8 @@
 # Changelog
 
+## [Unreleased]
+- Fixed a TCP client that connects right after another one closed being accepted but never served (e.g. ioBroker.zigbee reconnects after a coordinator reboot) (#14).
+
 ## [V2.1.2] - 24-11-2026
 - Add option to disable mdns (this could help with recurring device reboots).
 
