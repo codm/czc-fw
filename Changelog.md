@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [V2.1.3] - 30-11-2026
 - Fixed spontaneous reboots caused by a bug in the mDNS stack of ESP-IDF 4.4: mDNS traffic from other devices (e.g. Fire TV Sticks) could crash the coordinator. mDNS can safely be enabled again (#15).
 - Fixed a TCP client that connects right after another one closed being accepted but never served (e.g. ioBroker.zigbee reconnects after a coordinator reboot) (#14).
 
