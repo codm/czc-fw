@@ -685,13 +685,18 @@ static bool socketAlive(WiFiClient &c)
 {
   if (c.fd() < 0)
     return false;
+  // recv() sets errno (ENOTCONN after FIN). Restore it, or WebServer's
+  // connected() picks it up and resets a healthy HTTP client: the same bug.
+  int savedErrno = errno;
   uint8_t b;
   int res = recv(c.fd(), &b, 1, MSG_DONTWAIT | MSG_PEEK);
+  int err = errno;
+  errno = savedErrno;
   if (res > 0)
     return true; // data pending
   if (res == 0)
     return false; // peer closed (FIN)
-  switch (errno)
+  switch (err)
   {
   case ENOTCONN:
   case EPIPE:
@@ -897,6 +902,8 @@ void loop(void)
         }
         else
         {
+          if (client[cln].fd() >= 0)
+            client[cln].stop(); // free the dead socket now, don't poll it every pass
           socketClientDisconnected(cln);
         }
       }
