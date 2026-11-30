@@ -31,6 +31,7 @@
 
 #include "esp_system.h"
 #include "esp_task_wdt.h"
+#include <lwip/sockets.h>
 
 /*
 #ifdef ETH_CLK_MODE
@@ -675,6 +676,34 @@ void setup()
 
 WiFiClient client[10];
 
+// WiFiClient::connected() in arduino-esp32 2.0.x reads errno even when recv()
+// returned 0 without setting it. A stale errno from another socket can then
+// mark a healthy client as disconnected for good (#14). Same check as
+// NetworkClient::connected() in arduino-esp32 3.x: peek one byte and look at
+// errno only when recv() failed.
+static bool socketAlive(WiFiClient &c)
+{
+  if (c.fd() < 0)
+    return false;
+  uint8_t b;
+  int res = recv(c.fd(), &b, 1, MSG_DONTWAIT | MSG_PEEK);
+  if (res > 0)
+    return true; // data pending
+  if (res == 0)
+    return false; // peer closed (FIN)
+  switch (errno)
+  {
+  case ENOTCONN:
+  case EPIPE:
+  case ECONNRESET:
+  case ECONNREFUSED:
+  case ECONNABORTED:
+    return false;
+  default: // EWOULDBLOCK (idle), ENOENT (vfs), anything else: keep it, like 2.0.x
+    return true;
+  }
+}
+
 void socketClientConnected(int client, IPAddress ip)
 {
   if (vars.connectedSocket[client] != true)
@@ -819,9 +848,9 @@ void loop(void)
       {
         for (byte i = 0; i < MAX_SOCKET_CLIENTS; i++)
         {
-          if (!client[i] || !client[i].connected())
+          if (!socketAlive(client[i]))
           {
-            if (client[i])
+            if (client[i].fd() >= 0)
             {
               client[i].stop();
             }
@@ -852,7 +881,7 @@ void loop(void)
 
       for (byte cln = 0; cln < MAX_SOCKET_CLIENTS; cln++)
       {
-        if (client[cln])
+        if (socketAlive(client[cln]))
         {
           socketClientConnected(cln, client[cln].remoteIP());
           while (client[cln].available())
@@ -883,7 +912,7 @@ void loop(void)
         // send to LAN
         for (byte cln = 0; cln < MAX_SOCKET_CLIENTS; cln++)
         {
-          if (client[cln])
+          if (socketAlive(client[cln]))
             client[cln].write(serial_buf, serial_bytes_read);
         }
         // print to web console
