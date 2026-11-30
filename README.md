@@ -1,126 +1,123 @@
-# XZG Firmware
-<div align="center"> 
-<a href="https://github.com/xyzroe/XZG/releases"><img src="https://img.shields.io/github/release/xyzroe/xzg.svg" alt="GitHub version"></img></a>
-<a href="https://github.com/xyzroe/XZG/actions/workflows/build_fw.yml"><img src="https://img.shields.io/github/actions/workflow/status/xyzroe/XZG/build_fw.yml" alt="GitHub Actions Workflow Status"></img></a>
-<a href="https://github.com/xyzroe/XZG/releases/latest"><img src="https://img.shields.io/github/downloads/xyzroe/XZG/total.svg" alt="GitHub download"></img></a>
-<a href="https://github.com/xyzroe/XZG/issues"><img src="https://img.shields.io/github/issues/xyzroe/XZG" alt="GitHub Issues or Pull Requests"></img></a>
-<a href="LICENSE"><img src="https://img.shields.io/github/license/xyzroe/xzg.svg" alt="License"></img></a>
+# CZC Firmware
+
+<div align="center">
+<a href="https://github.com/codm/czc-fw/releases"><img src="https://img.shields.io/github/release/codm/czc-fw.svg" alt="GitHub release"></a>
+<a href="https://github.com/codm/czc-fw/actions/workflows/build_release_from_tag.yml"><img src="https://img.shields.io/github/actions/workflow/status/codm/czc-fw/build_release_from_tag.yml" alt="Build status"></a>
+<a href="https://github.com/codm/czc-fw/issues"><img src="https://img.shields.io/github/issues/codm/czc-fw" alt="GitHub issues"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/codm/czc-fw.svg" alt="License"></a>
 </div>
-<div align="center"> 
-<br><br>
-<a href="https://xzg.xyzroe.cc"><img src="src/websrc/img/logo.svg" width="128" height="128" alt="XZG logo"></a>
-<br><br>
-XZG Firmware unifies the best innovations from<br>
-previous Zigbee gateway projects into a single, comprehensive solution.<br>
+
+<div align="center">
 <br>
-By focusing the community's efforts on enhancing one product, XZG aims to streamline development,<br>
-thereby improving the capabilities and efficiency of your Zigbee Gateways. 🌍
+<a href="https://docs.codm.de/en/zigbee/coordinator/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/websrc/img/logo.svg">
+    <img src="src/websrc/img/logo-dark.svg" width="320" alt="cod.m logo">
+  </picture>
+</a>
+<br><br>
+ESP32 firmware for the <b>cod.m ZigBee Coordinator (CZC)</b>,<br>
+a network Zigbee coordinator with Ethernet and PoE. Made in Germany.
 </div>
-<br><br> 
+<br>
 
-## 🍓 Firmware features
+## 🐝 The CZC
 
-Visit [features page](https://xzg.xyzroe.cc/features/) to get information 
+The CZC connects your Zigbee network to Zigbee2MQTT, Home Assistant (ZHA), ioBroker and
+other hosts over the network, so the coordinator can sit where the radio coverage is best
+instead of next to your server.
 
-https://github.com/xyzroe/XZG/assets/6440415/ae312626-f1d9-41c4-b982-11a1f9ba9ed5
+- TI [CC2652P7](https://www.ti.com/product/CC2652P7) multiprotocol radio with Z-Stack
+  firmware by [Koenkk](https://github.com/Koenkk/Z-Stack-firmware), external antenna
+- Operation over LAN or USB (USB mode at the press of a button)
+- Power over PoE (802.3af, PoE version) or USB-C, less than 1 W
+- Web interface for network, Zigbee, MQTT and LED settings
+- ESP32 firmware updates from the web interface or over USB-C (auto BSL)
+- 3D-printed case, also for wall mounting ([print files](https://www.printables.com/model/1336051-codm-zigbee-coordinator-case-czc-12))
+
+> [!WARNING]
+> The ESP32 can also connect over Wi-Fi, but we strongly advise against it for Zigbee.
+> The serial link to the host has no error correction, so a flaky connection or lost
+> packets break the Zigbee network. The same applies to WAN and VPN connections. See
+> [Zigbee2MQTT](https://www.zigbee2mqtt.io/advanced/remote-adapter/connect_to_a_remote_adapter.html#connect-to-a-remote-adapter)
+> and [Home Assistant](https://www.home-assistant.io/integrations/zha#warning-about-using-zigbee-coordinator-over-wi-fiwanvpn).
+
+**🛒 Buy it in the [cod.m shop](https://shop.codm.de/automation/zigbee/40/zigbee-coordinator-cc2652p7-PoE).**
 
 ## 📔 Documentation
 
-Visit [Wiki page](https://xzg.xyzroe.cc/quick-start/) to get information 
+The [cod.m knowledge base](https://docs.codm.de/en/zigbee/coordinator/) ([German](https://docs.codm.de/zigbee/coordinator/)) covers
+setup, LEDs, the button, power supply, data sheets and the setup in
+[Zigbee2MQTT](https://docs.codm.de/en/zigbee/tutorials/setup-zigbee2mqtt/),
+[Home Assistant](https://docs.codm.de/en/zigbee/tutorials/setup-home-assistant/) and
+[ioBroker](https://docs.codm.de/en/zigbee/tutorials/setup-iobroker/).
 
-## 🚀 Installation
+Changes per version are listed in the [Changelog](Changelog.md).
 
-For a quick setup, use [XZG Web Flasher](https://xzg.xyzroe.cc/install) for an easy plug-and-flash experience.
+## 🚀 Updating
 
-Please follow the installation guide tailored to your hardware.
+The CZC checks for new releases itself and offers them in the web interface under
+**System → Firmware**. You can also download the `.bin` files from the
+[releases page](https://github.com/codm/czc-fw/releases) and upload them there by hand.
+
+## 🍴 Based on XZG
+
+This firmware is a fork of [XZG Firmware](https://github.com/xyzroe/XZG) by
+[xyzroe](https://github.com/xyzroe). It is adapted to the CZC hardware and maintained by
+[cod.m GmbH](https://www.codm.de). Many thanks to xyzroe and all XZG contributors, whose
+work this firmware builds on.
+
+Bugs in this firmware please report [here](https://github.com/codm/czc-fw/issues), not in
+the XZG project.
 
 ## 🛠️ Compiling from source
 
+You need npm and Python. The web interface is built and embedded during the build.
+
 ### VS Code
-- You need npm and Python installed
-- Install Visual Studio Code (VSC)  
-- Install PlatformIO extension to VSC  
-- Clone this repository  
-  `git clone --recurse-submodules https://github.com/xyzroe/XZG.git`
-- Open `XZG.code-workspace` in VSC
-- Press "PlatformIO: Build" and wait until XZG*.bin are generated  
+- Install Visual Studio Code and the PlatformIO extension
+- Clone this repository:
+  `git clone --recurse-submodules https://github.com/codm/czc-fw.git`
+- Open `XZG.code-workspace` in VS Code
+- Run "PlatformIO: Build"
 
-### Linux CLI
-- You need npm ad Python installed
-- Install PlatformIO Core (it's in many package managers)
-- Clone this repository  
-  `git clone --recurse-submodules https://github.com/xyzroe/XZG.git`
-- Use `pio run` to build default environment
-- Binaries output to .pio/build/name_of_env/
-- Use `pio run -t upload` to build and upload
-  firmware image
-- Use `-e` flag to select a specific build:
-  `pio run -e env_name -t upload`
-
-### Language Server Setup
-- LSP (e.g. clangd and Neovim) users need to run
-  `pio run -t compiledb` to
-  generate a "compile_commands.json"
-
-### Github
- - Fork this repository;
- - Made your changes;
- - Push a new tag to run workflow;
- - Just wait and get new release;
-  
-### Gitpod
-
-[![Open in Gitpod](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/#https://github.com/xyzroe/XZG)
+### CLI
+- Install PlatformIO Core
+- Clone this repository:
+  `git clone --recurse-submodules https://github.com/codm/czc-fw.git`
+- `pio run` builds the default environment `prod`; binaries end up in `.pio/build/prod/`
+- `pio run -t upload` builds and flashes over USB
+- LSP users (e.g. clangd): `pio run -t compiledb` creates `compile_commands.json`
 
 ## 🖥️ Contribute
 
-Contributions are welcome! If you'd like to help improve the XZG Firmware, you can:
+Issues and pull requests are welcome, see the [contribution guidelines](CONTRIBUTING.md).
+Fixes that also apply to XZG are worth reporting upstream too.
 
-- Provide Pull Requests with enhancements or fixes. Please see our [contribution guidelines](CONTRIBUTING.md).
-- Test newly released features and report issues.
-- Help expand our documentation for better user support.
+## 🎉 Credits
 
-## 🎉 Credits 
+Thanks to all [XZG contributors](https://github.com/xyzroe/XZG/graphs/contributors), and
+to [@mercenaruss](https://github.com/mercenaruss/) for the Zig Star devices.
 
-<!-- Copy-paste in your Readme.md file -->
-<a href="https://next.ossinsight.io/widgets/official/compose-recent-active-contributors?repo_id=777202050&limit=30" target="_blank" style="display: block" align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://next.ossinsight.io/widgets/official/compose-recent-active-contributors/thumbnail.png?repo_id=777202050&limit=30&image_size=auto&color_scheme=dark" width="655" height="auto">
-    <img alt="Active Contributors of xyzroe/XZG - Last 28 days" src="https://next.ossinsight.io/widgets/official/compose-recent-active-contributors/thumbnail.png?repo_id=777202050&limit=30&image_size=auto&color_scheme=light" width="655" height="auto">
-  </picture>
-</a>
-<!-- Made with [OSS Insight](https://ossinsight.io/) -->
+Special thanks to all third-party library authors:
 
-Thanks to all the developers and contributors who make this project possible, and special thanks to [@mercenaruss](https://github.com/mercenaruss/) for **Zig Star devices development**.
-
-#### All contributors:
-<a href="https://github.com/xyzroe/XZG/graphs/contributors"><img src="https://contrib.rocks/image?repo=xyzroe/XZG" /></a>
-
-
-Special thanks to all third-party library authors. Their work has significantly contributed to this project:
-
-- [espressif / arduino-esp32](https://github.com/espressif/arduino-esp32), 
-- [esprfid / esp-rfid](https://github.com/esprfid/esp-rfid), 
-- [fairecasoimeme / zigate-ethernet](https://github.com/fairecasoimeme/ZiGate-Ethernet), 
-- [bblanchon / arduinojson](https://github.com/bblanchon/ArduinoJson), 
-- [rLOGDacco / circularbuffer](https://github.com/rLOGDacco/CircularBuffer), 
-- [sstaub / ticker](https://github.com/sstaub/Ticker), 
-- [vurtun / lib](https://github.com/vurtun/lib),
-- [Tinkerforge / WireGuard-ESP32-Arduino](https://github.com/Tinkerforge/WireGuard-ESP32-Arduino),  
-- [sstaub / Ticker](https://github.com/sstaub/Ticker),
-- [Martin-Laclaustra / CronAlarms](https://github.com/Martin-Laclaustra/CronAlarms),
-- [xreef / WebServer-Esp8266-ESP32-Tutorial](https://github.com/xreef/WebServer-Esp8266-ESP32-Tutorial),
+- [espressif / arduino-esp32](https://github.com/espressif/arduino-esp32)
+- [esprfid / esp-rfid](https://github.com/esprfid/esp-rfid)
+- [fairecasoimeme / zigate-ethernet](https://github.com/fairecasoimeme/ZiGate-Ethernet)
+- [bblanchon / arduinojson](https://github.com/bblanchon/ArduinoJson)
+- [rLOGDacco / circularbuffer](https://github.com/rLOGDacco/CircularBuffer)
+- [sstaub / ticker](https://github.com/sstaub/Ticker)
+- [vurtun / lib](https://github.com/vurtun/lib)
+- [Tinkerforge / WireGuard-ESP32-Arduino](https://github.com/Tinkerforge/WireGuard-ESP32-Arduino)
+- [Martin-Laclaustra / CronAlarms](https://github.com/Martin-Laclaustra/CronAlarms)
+- [xreef / WebServer-Esp8266-ESP32-Tutorial](https://github.com/xreef/WebServer-Esp8266-ESP32-Tutorial)
 - [marvinroger / async-mqtt-client](https://github.com/marvinroger/async-mqtt-client)
-
 
 ## 📄 License
 
-XZG Firmware is released under the **GNU General Public License v3.0**. See the [LICENSE](LICENSE) file for more details.
-
-Third-party libraries used in this project are under their respective licenses. Please refer to each for more information.
-
----
-
-<div align="center"> Created with &#x2764;&#xFE0F; by <a href="https://xyzroe.cc/">xyzroe</a> © 2024</div>
+Like XZG, this firmware is released under the **GNU General Public License v3.0**. See the
+[LICENSE](LICENSE) file for details. Third-party libraries are under their own licenses.
 
 ---
+
+<div align="center">Maintained by <a href="https://www.codm.de">cod.m GmbH</a> · based on <a href="https://github.com/xyzroe/XZG">XZG</a> by <a href="https://xyzroe.cc/">xyzroe</a></div>
