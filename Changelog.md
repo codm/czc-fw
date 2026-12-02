@@ -1,5 +1,8 @@
 # Changelog
 
+## [V2.1.4] - 02-12-2026
+- Fixed a security issue in the mDNS stack: a single crafted mDNS packet from the local network could reboot the coordinator (GHSA-7fpr-vjw5-2c86). The mDNS component is now replaced by [esp-mdns-fix](https://github.com/codm/esp-mdns-fix), which also fixes further crashes on malformed packets and when mDNS is stopped and restarted.
+
 ## [V2.1.3] - 30-11-2026
 - Fixed spontaneous reboots caused by a bug in the mDNS stack of ESP-IDF 4.4: mDNS traffic from other devices (e.g. Fire TV Sticks) could crash the coordinator. mDNS can safely be enabled again (#15).
 - Fixed a TCP client that connects right after another one closed being accepted but never served (e.g. ioBroker.zigbee reconnects after a coordinator reboot) (#14).
