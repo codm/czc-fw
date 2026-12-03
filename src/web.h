@@ -24,7 +24,7 @@ bool captivePortal();
 
 void sendGzip(const char* contentType, const uint8_t content[], uint16_t contentLen);
 void handleTools();
-void printLogTime();
+String logTime();
 void printLogMsg(String msg);
 void handleSaveParams();
 

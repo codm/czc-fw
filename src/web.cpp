@@ -512,7 +512,7 @@ void hex2bin(uint8_t *out, const char *in)
 static void apiGetLog()
 {
     String result;
-    result = logPrint();
+    result = serverWeb.hasArg("events") ? eventPrint() : logPrint();
     serverWeb.send(HTTP_CODE_OK, contTypeText, result);
 }
 
@@ -1890,37 +1890,28 @@ void handleZigbeeRestart()
 }
 /* ----- Multi-tool support | END -----*/
 
-void printLogTime()
+String logTime()
 {
-    String tmpTime;
     // Local wall-clock time once NTP has synced (same format as the ioBroker log,
     // so customers can match events); milliseconds since boot before that.
     time_t now = time(nullptr);
     struct tm tmNow;
     char buf[20];
     if (now > 946684800 && localtime_r(&now, &tmNow) && strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tmNow))
-        tmpTime = buf;
-    else
-        tmpTime = String(millis(), DEC);
-    logPush('[');
-    for (int j = 0; j < tmpTime.length(); j++)
-    {
-        logPush(tmpTime[j]);
-    }
-    logPush(']');
+        return buf;
+    return String(millis(), DEC);
 }
 
 void printLogMsg(String msg)
 {
-    printLogTime();
-    logPush(' ');
-    logPush('|');
-    logPush(' ');
-    for (int j = 0; j < msg.length(); j++)
+    // Console gets everything (incl. the socket traffic dump), the event log only
+    // these messages, so connection events are not pushed out by Zigbee traffic.
+    String line = "[" + logTime() + "] | " + msg + "\n";
+    for (int j = 0; j < line.length(); j++)
     {
-        logPush(msg[j]);
+        logPush(line[j]);
+        eventPush(line[j]);
     }
-    logPush('\n');
     LOGI("%s", msg.c_str());
 }
 
