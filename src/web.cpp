@@ -1907,11 +1907,16 @@ void printLogMsg(String msg)
     // Console gets everything (incl. the socket traffic dump), the event log only
     // these messages, so connection events are not pushed out by Zigbee traffic.
     String line = "[" + logTime() + "] | " + msg + "\n";
+    // Called from loop(), the network event task, MQTT and timer tasks: keep lines whole
+    // and the ring buffer counters consistent.
+    static SemaphoreHandle_t lock = xSemaphoreCreateMutex();
+    xSemaphoreTake(lock, portMAX_DELAY);
     for (int j = 0; j < line.length(); j++)
     {
         logPush(line[j]);
         eventPush(line[j]);
     }
+    xSemaphoreGive(lock);
     LOGI("%s", msg.c_str());
 }
 

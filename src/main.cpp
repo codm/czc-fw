@@ -702,7 +702,7 @@ static bool socketAlive(WiFiClient &c, const char **why = nullptr)
 {
   const char *reason = nullptr;
   if (c.fd() < 0)
-    reason = "socket closed by CZC (send failed)";
+    reason = "socket closed after a send/receive error";
   else
   {
     // recv() sets errno (ENOTCONN after FIN). Restore it, or WebServer's
