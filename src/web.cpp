@@ -1893,8 +1893,15 @@ void handleZigbeeRestart()
 void printLogTime()
 {
     String tmpTime;
-    unsigned long timeLog = millis();
-    tmpTime = String(timeLog, DEC);
+    // Local wall-clock time once NTP has synced (same format as the ioBroker log,
+    // so customers can match events); milliseconds since boot before that.
+    time_t now = time(nullptr);
+    struct tm tmNow;
+    char buf[20];
+    if (now > 946684800 && localtime_r(&now, &tmNow) && strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tmNow))
+        tmpTime = buf;
+    else
+        tmpTime = String(millis(), DEC);
     logPush('[');
     for (int j = 0; j < tmpTime.length(); j++)
     {
