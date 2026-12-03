@@ -122,7 +122,7 @@ document.addEventListener('DOMContentLoaded', function () {
 	setTimeout(connectEvents(), 300);
 	const savedLang = localStorage.getItem("selected-lang");
 	const browserLang = navigator.language ? navigator.language.substring(0, 2) : navigator.userLanguage;
-	let preferredLang = savedLang || (languages.some(lang => lang.value === browserLang) ? browserLang : 'en'); // 'en' как fallback
+	let preferredLang = [savedLang, browserLang].find(l => languages.some(lang => lang.value === l)) || 'en'; // saved language may have been removed
 
 	changeLanguage(preferredLang);
 });
@@ -395,6 +395,7 @@ function loadPage(url) {
 				$.get(apiLink + api.actions.API_GET_FILELIST, function (data) {
 					fillFileTable(data.files);
 				});
+				loadFwInfo();
 				$.get(apiLink + api.actions.API_GET_PARAM + "&param=refreshLogs", function (data) {
 					if (parseInt(data) >= 1) {
 						logRefresh(parseInt(data) * 1000);
@@ -1697,7 +1698,7 @@ function modalConstructor(type, params) {
 			$('<button>', {
 				type: "button",
 				"class": "btn btn-warning",
-				text: i18next.t('c.sure'),
+				text: i18next.t('c.inst'),
 				title: i18next.t("md.esp.fu.wm"),
 				click: function () {
 					$(modalBtns).html("");
@@ -1741,11 +1742,12 @@ function modalConstructor(type, params) {
 			$(modalBody).html(i18next.t('md.esp.fu.fri'));
 			modalAddSpiner();
 
-			fetchReleaseData().then(t => {
-				modalConstructor("espGitVersions", {
-					releases: t
-				})
+			Promise.all([fetchReleaseData(), $.get(apiLink + api.actions.API_GET_PARAM + "&param=espVer")]).then(([releases, installed]) => {
+				modalConstructor("espGitVersions", { releases, installed })
 			}).catch(t => {
+				$(modalBody).html(i18next.t('md.zb.efr')).css("color", "red");
+				$(modalBtns).html("");
+				modalAddClose();
 				console.error("Failed to fetch release data:", t)
 			})
 			break;
@@ -1781,11 +1783,7 @@ function modalConstructor(type, params) {
 					$("<div>", { "text": i18next.t('md.zb.nrf'), "class": "alert alert-warning" }).appendTo(".modal-body");
 				}
 
-				if (fw.thread && fw.thread.length > 0) {
-					fw.thread.forEach(file => createReleaseBlock(file, 3).appendTo(".modal-body"));
-				} else {
-					$("<div>", { "text": i18next.t('md.zb.ntf'), "class": "alert alert-warning" }).appendTo(".modal-body");
-				}
+				unifiedHint().appendTo(".modal-body");
 
 			}).fail(error => {
 				$(modalBody).html(i18next.t('md.zb.efr')).css("color", "red");
@@ -1794,6 +1792,11 @@ function modalConstructor(type, params) {
 				console.error(error);
 			});
 
+			break;
+		case "unifiedInfo":
+			$(headerText).text(i18next.t('md.zb.dtt'));
+			unifiedHint().appendTo(modalBody);
+			modalAddClose();
 			break;
 		case "factoryResetWarning":
 			$(headerText).text(i18next.t('md.esp.fr.tt')).css("color", "red");
@@ -1826,19 +1829,21 @@ function modalConstructor(type, params) {
 					"class": "d-flex align-items-start"
 				}).appendTo(headerAndButtonContainer);
 
-				if (release.assets.length > 0) {
-					const downloadLink = release.assets[1].browser_download_url;
+				const cmp = verCmp(release.tag_name, params.installed);
+				if (cmp !== null) {
+					$("<span>", {
+						"class": "badge ms-2 " + (cmp > 0 ? "bg-warning text-dark" : cmp == 0 ? "bg-success" : "bg-secondary"),
+						"text": i18next.t(cmp > 0 ? 'md.esp.fu.bn' : cmp == 0 ? 'md.esp.fu.bi' : 'md.esp.fu.bo')
+					}).appendTo(headerAndButtonContainer.children("h5"));
+				}
+				const downloadLink = otaAssetUrl(release);
+				if (downloadLink) {
 					$('<a>', {
-						"class": "btn btn-outline-warning",
+						"class": "btn " + (cmp === null || cmp > 0 ? "btn-warning" : "btn-outline-warning"),
 						click: function () {
-							var params = {};
-							params['link'] = downloadLink;
-							params['ver'] = release.tag_name;
-							modalConstructor("flashESP", params);
+							modalConstructor("flashESP", { link: downloadLink, ver: release.tag_name });
 						},
-						"data-bs-toggle": "tooltip",
-						"title": i18next.t('c.inst') + " " + release.tag_name,
-						"text": i18next.t('c.inst'),
+						"text": i18next.t(cmp === null ? 'c.inst' : cmp > 0 ? 'md.esp.fu.au' : cmp == 0 ? 'md.esp.fu.ri' : 'md.esp.fu.dg'),
 						"role": "button"
 					}).css("white-space", "nowrap")
 						.appendTo(buttonContainer);
@@ -1852,14 +1857,6 @@ function modalConstructor(type, params) {
 				releaseBlock.appendTo(".modal-body");
 			});
 			modalAddClose();
-			$('<button>', {
-				type: "button",
-				"class": "btn btn-warning",
-				text: i18next.t('p.to.ilfg'),
-				click: function () {
-					modalConstructor("flashESP");
-				}
-			}).appendTo(modalBtns);
 			break;
 		case "restartWait":
 			$(headerText).text(i18next.t('md.esp.rst.tt'));
@@ -2190,19 +2187,8 @@ function logRefresh(ms) {
 }
 
 let languages = [
-	{ value: "en", text: "🇬🇧 English" },
-	{ value: "uk", text: "🇺🇦 Українська" },
-	{ value: "zh", text: "🇨🇳 中文" },
-	{ value: "es", text: "🇪🇸 Español" },
-	{ value: "pt", text: "🇵🇹 Português" },
-	{ value: "ru", text: "🇷🇺 Русский" },
-	{ value: "fr", text: "🇫🇷 Français" },
 	{ value: "de", text: "🇩🇪 Deutsch" },
-	{ value: "ja", text: "🇯🇵 日本語" },
-	{ value: "tr", text: "🇹🇷 Türkçe" },
-	{ value: "it", text: "🇮🇹 Italiano" },
-	{ value: "pl", text: "🇵🇱 Polski" },
-	{ value: "cz", text: "🇨🇿 Čeština" }
+	{ value: "en", text: "🇬🇧 English" }
 ];
 
 $(document).ready(() => {
@@ -2213,7 +2199,7 @@ $(document).ready(() => {
 
 	const savedLang = localStorage.getItem("selected-lang");
 	const browserLang = navigator.language ? navigator.language.substring(0, 2) : navigator.userLanguage;
-	let preferredLang = savedLang || (languages.some(lang => lang.value === browserLang) ? browserLang : 'en'); // 'en' как fallback
+	let preferredLang = [savedLang, browserLang].find(l => languages.some(lang => lang.value === l)) || 'en'; // saved language may have been removed
 
 	$dropdown.val(preferredLang);
 	$dropdown.on("change", function () {
@@ -2303,6 +2289,79 @@ async function fetchReleaseData() {
 	throw new Error("GitHub API request failed: " + t.statusText)
 }
 
+// OpenThread moved to the CZC Unified firmware, which needs a USB install (new partition layout)
+function unifiedHint() {
+	return $("<div>", { "class": "alert alert-info", "text": i18next.t('md.zb.uni') + " " })
+		.append($("<a>", { href: docsUrl("zigbee/tutorials/czc-unified-usb-install/"), target: "_blank", text: i18next.t('md.zb.unl') }));
+}
+
+function docsUrl(path) {
+	return "https://docs.codm.de/" + (i18next.language == "de" ? "" : "en/") + path;
+}
+
+// "V2.1.4" vs "2.1.3": >0 newer, 0 equal, <0 older, null if either is no plain x.y.z version (e.g. a dev build)
+function verCmp(a, b) {
+	const parse = v => (/^v?(\d+)\.(\d+)\.(\d+)$/i.exec(String(v || "").trim()) || []).slice(1).map(Number);
+	const x = parse(a), y = parse(b);
+	if (x.length < 3 || y.length < 3) return null;
+	for (let i = 0; i < 3; i++) if (x[i] != y[i]) return x[i] - y[i];
+	return 0;
+}
+
+function otaAssetUrl(release) {
+	const asset = release.assets.find(a => a.name.endsWith(".ota.bin"));
+	return asset ? asset.browser_download_url : null;
+}
+
+let fwInfo = null; // state of the firmware tab, re-rendered on language change
+
+function loadFwInfo() {
+	fwInfo = null;
+	$.when(
+		$.getJSON(apiLink + api.actions.API_GET_PARAM + "&param=root"),
+		$.getJSON(apiLink + api.actions.API_GET_PARAM + "&param=all")
+	).done((root, all) => {
+		const r = root[0], sys = all[0]["system-config"];
+		fwInfo = {
+			esp: r.VERSION, chip: r.zigbeeHwRev, zbVer: r.zigbeeFwRev, zbRole: r.zbRole, zbUpd: r.zbUpdAvail,
+			updHour: sys.updHour, updDays: sys.updDays, autoIns: sys.autoIns, latest: null, latestLink: null, latestFailed: false
+		};
+		renderFwInfo();
+		fetchReleaseData().then(releases => {
+			const latest = releases.find(otaAssetUrl);
+			if (latest) {
+				fwInfo.latest = latest.tag_name;
+				fwInfo.latestLink = otaAssetUrl(latest);
+			}
+		}).catch(() => { fwInfo.latestFailed = true; }).finally(renderFwInfo);
+	});
+}
+
+function renderFwInfo() {
+	if (!fwInfo || !$("#espVerInst").length) return;
+	const f = fwInfo, t = i18next.t.bind(i18next);
+	const cmp = verCmp(f.latest, f.esp);
+	const dev = verCmp(f.esp, f.esp) === null;
+
+	$("#espVerInst").text(f.esp + (dev ? " (" + t("p.to.dev") + ")" : ""));
+	$("#espVerLatest").text(f.latestFailed ? t("p.to.ltna") : (f.latest || "…"));
+	$("#espVerState").prop("hidden", cmp === null)
+		.attr("class", "badge " + (cmp > 0 ? "bg-warning text-dark" : "bg-success"))
+		.text(t(cmp > 0 ? "p.to.ua" : "p.to.utd"));
+	$("#upd_esp_git").prop("hidden", !f.latestLink || (cmp !== null && cmp <= 0))
+		.text(t("p.to.upto", { ver: f.latest }));
+
+	const days = f.updDays == "*" ? t("p.ge.u.d.ev").toLowerCase()
+		: t("p.ge.u.d." + ["", "mn", "tu", "wd", "th", "fr", "sa", "su"][f.updDays]);
+	$("#updAutoInfo").text(t("p.to.auto", { days: days, time: f.updHour, ai: t(f.autoIns ? "c.en" : "c.dis").toLowerCase() }));
+
+	$("#zbChipName").text(f.chip ? " (" + f.chip.split("_")[0] + ")" : "");
+	$("#zbVerInst").text(f.zbVer || "");
+	$("#zbVerState").prop("hidden", !f.zbUpd);
+	$("#zbModeName").text(t({ 1: "p.to.rm.c", 2: "p.to.rm.r", 3: "p.to.rm.t" }[f.zbRole] || "") || "");
+}
+
+
 function handleClicks() {
 
 	$("a.nav-link").click(function (e) { //handle navigation
@@ -2324,7 +2383,7 @@ function handleClicks() {
 	});
 
 	$(document).on('click', '#upd_esp_git', function () {
-		modalConstructor("flashESP");
+		modalConstructor("flashESP", { link: fwInfo.latestLink, ver: fwInfo.latest });
 	});
 
 	$(document).on('click', '#info_esp_git', function () {
@@ -2377,3 +2436,5 @@ function handleMsg() {
 		document.getElementById("messageTxt").setAttribute("data-i18n", msg_txt);
 	}
 }
+
+i18next.on("languageChanged", renderFwInfo);

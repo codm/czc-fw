@@ -43,20 +43,26 @@
         "tt": "WARNUNG ZURÜCKSETZEN AUF WERKSEINSTELLUNGEN"
       },
       "fu": {
-        "fri": "Firmware-Informationen werden abgerufen...",
-        "glm": "Aktualisierung auf die neueste GitHub-Version.",
-        "gvm": "Aktualisierung auf {{ver}} GitHub-Version.",
-        "gvt": "GitHub-Veröffentlichungen",
-        "lfm": "Aktualisierung von lokaler Datei.",
-        "lgds": "Laden Sie die neueste GitHub-Version herunter...",
-        "prgs": "Aktualisierung: {{per}} %",
+        "fri": "Versionen werden geladen …",
+        "glm": "Die neueste Version wird von GitHub geladen und installiert.",
+        "gvm": "Version {{ver}} wird von GitHub geladen und installiert.",
+        "gvt": "Versionen der CZC-Firmware",
+        "lfm": "Die gewählte Datei wird installiert.",
+        "lgds": "Neueste Version wird heruntergeladen …",
+        "prgs": "Installiere: {{per}} %",
         "dwnl": "Lade Firmware herunter: {{per}} %",
         "flsh": "Aktualisiere Firmware: {{per}} %",
-        "tt": "CZC-Firmware-Update",
-        "ucr": "Aktualisierung abgeschlossen! \nNeustart!",
-        "vgds": "Veröffentlichung {{ver}} wird von GitHub heruntergeladen...",
-        "wdm": "Warten auf Gerät...",
-        "wm": "Dadurch werden ALLE Socket-Verbindungen getrennt"
+        "tt": "CZC-Firmware aktualisieren",
+        "ucr": "Fertig. Der CZC startet neu …",
+        "vgds": "{{ver}} wird heruntergeladen …",
+        "wdm": "Warte auf den CZC …",
+        "wm": "Der CZC startet danach neu. Zigbee2MQTT bzw. Home Assistant verlieren dabei kurz die Verbindung.",
+        "bn": "neu",
+        "bi": "installiert",
+        "bo": "älter",
+        "au": "Aktualisieren",
+        "ri": "Neu installieren",
+        "dg": "Zurückstufen"
       },
       "rst": {
         "msg": "Warten auf Neustart. \nWird automatisch geschlossen.",
@@ -82,12 +88,14 @@
       "efr": "Fehler beim Abrufen der Firmware-Informationen<br>Überprüfen Sie Ihr Netzwerk!",
       "ncf": "Keine Koordinator-Firmware verfügbar.",
       "nrf": "Keine Router-Firmware verfügbar.",
-      "ot": "Zigbee OTA-Update",
+      "ot": "Firmware für das Funkmodul",
       "rfm": "Firmware-Informationen werden abgerufen...",
       "dtt": "OpenThread",
-      "ntf": "Die Thread-Firmware fehlt.",
       "cte": "Klicken Sie, um die Informationen zu erweitern",
-      "ccn": "Updaten nicht möglich solange Clients (Zigbee2MQTT, Home Assistant, etc.) verbunden sind!"
+      "ccn": "Updaten nicht möglich solange Clients (Zigbee2MQTT, Home Assistant, etc.) verbunden sind!",
+      "uni": "OpenThread gibt es jetzt in der neuen Firmware CZC Unified (Alpha), die Zigbee und Thread kann. Sie muss per USB installiert werden, weil sich die Speicheraufteilung geändert hat. Die Einstellungen gehen dabei verloren.",
+      "unl": "Anleitung zur USB-Installation",
+      "ntf": "Die Thread-Firmware fehlt."
     },
     "kw": {
       "msg": "Mit dieser Funktion können Sie einen der Kommunikationskanäle aktiv lassen und auf die Weboberfläche zugreifen. \nDas Gerät wählt selbst je nach Priorität einen verfügbaren Kanal aus: WIFI, ETHERNET, WIFI AP"
@@ -163,7 +171,7 @@
         }
       },
       "u": {
-        "ai": "Automatische Installation von Updates (ESP32 und Zigbee)",
+        "ai": "Updates automatisch installieren (CZC-Firmware und Funkmodul)",
         "d": {
           "ev": "Täglich",
           "fr": "Freitag",
@@ -175,7 +183,7 @@
           "tu": "Dienstag",
           "wd": "Mittwoch"
         },
-        "h": "Neue Firmware-Prüfzeit"
+        "h": "Uhrzeit der Update-Prüfung"
       }
     },
     "lo": {
@@ -338,21 +346,20 @@
     },
     "to": {
       "cc": "Konsole löschen",
-      "cf": "Datei wählen...",
+      "cf": "Datei wählen",
       "csc": "Peripheriesteuerung",
       "czc": "Überprüfen Sie die Zigbee-Verbindung",
       "czv": "Überprüfen Sie die Zigbee-Version",
       "dc": "Debug-Konsole",
       "dt": "Debug-Tools",
-      "efu": "ESP32-Datei update",
-      "egu": "Git ESP32 update",
+      "efu": "Firmware-Datei installieren",
+      "egu": "CZC-Firmware",
       "esp": "ESP32",
       "fb": "Dateibrowser",
       "fm": "Flash-Modus",
       "fn": "Dateiname",
-      "fr": "Werkseinstellungen zurückgesetzt",
-      "fu": "Firmware Update",
-      "ilfg": "Neueste Version installieren",
+      "fr": "Auf Werkseinstellungen zurücksetzen",
+      "fu": "Firmware",
       "lb": "blinkt...",
       "ls": "startet...",
       "lt": "LEDs wechseln",
@@ -369,10 +376,28 @@
       "usb": "USB",
       "zb": "Zigbee",
       "zu": "Zigbee-Update (in Entwicklung)",
-      "saf": "Verfügbare Firmwares anzeigen",
-      "zgu": "Git CC2652-Update",
+      "saf": "Alle Versionen und Änderungen",
+      "zgu": "Funkmodul",
       "eznr": "NVRAM löschen",
-      "ulcc": "Unlearn ZigBee Router"
+      "ulcc": "Unlearn ZigBee Router",
+      "zbc": "Firmware für das Funkmodul wählen",
+      "upto": "Auf {{ver}} aktualisieren",
+      "inst": "Installiert",
+      "ltst": "Neueste",
+      "utd": "Aktuell",
+      "ua": "Update verfügbar",
+      "ltna": "Nicht abrufbar",
+      "dev": "Entwicklerversion",
+      "chip": "Chip",
+      "zbm": "Modus",
+      "rm": {
+        "c": "Zigbee-Koordinator",
+        "r": "Zigbee-Router",
+        "t": "OpenThread"
+      },
+      "fdsc": "Für Testversionen oder Geräte ohne Internetzugang. Benötigt wird die Datei czc_fw_….ota.bin.",
+      "auto": "Automatische Prüfung: {{days}} um {{time}}, automatische Installation {{ai}}.",
+      "chg": "Einstellungen ändern"
     },
     "vp": {
       "hn": {
@@ -467,8 +492,7 @@
         "tt": "Feedback zur FW-Beta"
       },
       "upd": {
-        "msg": "Eine neue Firmware ({{ver}}) ist auf Github verfügbar. \nDiese wurde bereits {{count}} Mal heruntergeladen.",
-        "tt": "ESP32-Update verfügbar 🚀"
+        "tt": "Firmware-Update verfügbar"
       }
     },
     "zb": {
@@ -476,8 +500,8 @@
         "tt": "Keine neue Firmware gefunden"
       },
       "upd": {
-        "msg": "Es wurde eine neuere Firmware-Version für das Zigbee-Modul gefunden.",
-        "tt": "Neue Zigbee-Firmware gefunden 🌟"
+        "msg": "Für das Funkmodul ist eine neuere Firmware verfügbar.",
+        "tt": "Neue Firmware für das Funkmodul"
       }
     }
   },

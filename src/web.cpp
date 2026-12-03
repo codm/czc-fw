@@ -42,18 +42,7 @@
 #include "webh/img/logo-dark.svg.gz.h"
 
 #include "webh/json/en.json.gz.h"
-#include "webh/json/uk.json.gz.h"
-#include "webh/json/zh.json.gz.h"
-#include "webh/json/es.json.gz.h"
-#include "webh/json/pt.json.gz.h"
-#include "webh/json/ru.json.gz.h"
-#include "webh/json/fr.json.gz.h"
 #include "webh/json/de.json.gz.h"
-#include "webh/json/ja.json.gz.h"
-#include "webh/json/tr.json.gz.h"
-#include "webh/json/it.json.gz.h"
-#include "webh/json/pl.json.gz.h"
-#include "webh/json/cz.json.gz.h"
 
 // #define HTTP_DOWNLOAD_UNIT_SIZE 3000
 
@@ -212,30 +201,8 @@ void initWebServer()
     /* ----- LANG FILES | START -----*/
     serverWeb.on("/lg/en.json", []()
                  { sendGzip(contTypeJson, en_json_gz, en_json_gz_len); });
-    serverWeb.on("/lg/uk.json", []()
-                 { sendGzip(contTypeJson, uk_json_gz, uk_json_gz_len); });
-    serverWeb.on("/lg/zh.json", []()
-                 { sendGzip(contTypeJson, zh_json_gz, zh_json_gz_len); });
-    serverWeb.on("/lg/es.json", []()
-                 { sendGzip(contTypeJson, es_json_gz, es_json_gz_len); });
-    serverWeb.on("/lg/pt.json", []()
-                 { sendGzip(contTypeJson, pt_json_gz, pt_json_gz_len); });
-    serverWeb.on("/lg/ru.json", []()
-                 { sendGzip(contTypeJson, ru_json_gz, ru_json_gz_len); });
-    serverWeb.on("/lg/fr.json", []()
-                 { sendGzip(contTypeJson, fr_json_gz, fr_json_gz_len); });
     serverWeb.on("/lg/de.json", []()
                  { sendGzip(contTypeJson, de_json_gz, de_json_gz_len); });
-    serverWeb.on("/lg/ja.json", []()
-                 { sendGzip(contTypeJson, ja_json_gz, ja_json_gz_len); });
-    serverWeb.on("/lg/tr.json", []()
-                 { sendGzip(contTypeJson, tr_json_gz, tr_json_gz_len); });
-    serverWeb.on("/lg/it.json", []()
-                 { sendGzip(contTypeJson, it_json_gz, it_json_gz_len); });
-    serverWeb.on("/lg/pl.json", []()
-                 { sendGzip(contTypeJson, pl_json_gz, pl_json_gz_len); });
-    serverWeb.on("/lg/cz.json", []()
-                 { sendGzip(contTypeJson, cz_json_gz, cz_json_gz_len); });
     /* ----- LANG FILES | END -----*/
     /* ----- JS and CSS FILES | START -----*/
     serverWeb.on("/js/i18next.min.js", []()

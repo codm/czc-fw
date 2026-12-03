@@ -172,6 +172,10 @@
                 console.log("No card selected.");
                 return;
             }
+            if (selectedCard.classList.contains('zfs_thread')) {
+                modalConstructor("unifiedInfo");
+                return;
+            }
 
             const classToFwMap = {
                 "coordinator": "coordinator",
