@@ -1897,7 +1897,8 @@ String logTime()
     time_t now = time(nullptr);
     struct tm tmNow;
     char buf[20];
-    if (now > 946684800 && localtime_r(&now, &tmNow) && strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tmNow))
+    // TZ is set by setClock(); after a soft reset the clock already runs before that, in UTC
+    if (now > 946684800 && getenv("TZ") && localtime_r(&now, &tmNow) && strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tmNow))
         return buf;
     return String(millis(), DEC);
 }
