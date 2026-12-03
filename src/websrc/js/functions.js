@@ -2299,7 +2299,7 @@ function sub_zb(t) {
 
 async function fetchReleaseData() {
 	var t = await fetch("https://docs.codm.de/tools/releases.php");
-	if (t.ok) return await t.json();
+	if (t.ok) return (await t.json()).filter(r => r.firmware === "Zigbee"); // releases.php also lists OpenThread (czc-unified) releases
 	throw new Error("GitHub API request failed: " + t.statusText)
 }
 
