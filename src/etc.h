@@ -16,6 +16,8 @@ HwConfigStruct *getBrdConfig();
 
 float getCPUtemp(bool clear = false);
 
+const char *resetReasonText();
+
 void zigbeeRouterRejoin();
 void zigbeeEnableBSL();
 void zigbeeRestart();

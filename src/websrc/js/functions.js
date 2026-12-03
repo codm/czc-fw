@@ -955,6 +955,7 @@ function dataReplace(values, navOnly = false) {
 					break;
 				case "uptime": 			// device uptime
 					valueToSet = getReadableTime(valueToSet);
+					if (values.resetReason) valueToSet += " (" + values.resetReason + ")";
 					break;
 				case "ethSpd":
 					if (valueToSet != "noConn") {

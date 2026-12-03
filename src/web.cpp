@@ -1658,6 +1658,7 @@ static inline void getRootMode(DynamicJsonDocument &doc){
 static inline void getRootUptime(DynamicJsonDocument &doc)
 {
     doc["uptime"] = millis(); // readableTime;
+    doc["resetReason"] = resetReasonText();
 }
 
 static inline void getRootCpuTemp(DynamicJsonDocument &doc)
