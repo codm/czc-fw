@@ -525,7 +525,7 @@ static void apiCmdUpdateUrl(String &result)
     else
     {
         String link = fetchLatestEspFw();
-        if (link)
+        if (link.length())
         {
             getEspUpdate(link);
         }
@@ -2009,6 +2009,7 @@ String fetchLatestEspFw()
 {
     checkDNS();
     HTTPClient http;
+    http.useHTTP10(true); // no chunked encoding, so the JSON can be parsed straight from the stream
     http.begin("https://docs.codm.de/tools/releases.php");
     int httpCode = http.GET();
 
@@ -2016,16 +2017,27 @@ String fetchLatestEspFw()
 
     if (httpCode > 0)
     {
-        String payload = http.getString();
+        // releases.php mixes Zigbee (czc-fw) and OpenThread (czc-unified) releases (~66 KB); keep only what we need
+        StaticJsonDocument<256> filter;
+        filter[0]["firmware"] = true;
+        filter[0]["assets"][0]["browser_download_url"] = true;
 
         DynamicJsonDocument doc(8192);
-        deserializeJson(doc, payload);
-        JsonArray releases = doc.as<JsonArray>();
-
-        if (releases.size() > 0 && releases[0]["assets"].size() > 1)
+        DeserializationError err = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
+        // NoMemory still leaves the newest releases parsed (list is sorted newest first);
+        // "firmware" is the last key of each release, so a cut-off release has none and is skipped
+        if (err && err != DeserializationError::NoMemory)
         {
-            browser_download_url = releases[0]["assets"][1]["browser_download_url"].as<String>();
-            // LOGD("browser_download_url: %s", browser_download_url.c_str());
+            LOGD("releases json: %s", err.c_str());
+        }
+
+        for (JsonObject release : doc.as<JsonArray>())
+        {
+            if (release["firmware"] == "Zigbee" && release["assets"].size() > 1)
+            {
+                browser_download_url = release["assets"][1]["browser_download_url"].as<String>();
+                break;
+            }
         }
     }
     else
