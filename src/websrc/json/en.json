@@ -107,10 +107,10 @@
         }
       },
       "u": {
-        "h": "New firmware check time",
+        "h": "Update check time",
         "d": {
           "tt": "Day of week",
-          "ev": "Everyday",
+          "ev": "Every day",
           "mn": "Monday",
           "tu": "Tuesday",
           "wd": "Wednesday",
@@ -119,7 +119,7 @@
           "sa": "Saturday",
           "su": "Sunday"
         },
-        "ai": "Auto install updates (ESP32 and Zigbee)"
+        "ai": "Install updates automatically (CZC firmware and radio module)"
       }
     },
     "ne": {
@@ -287,15 +287,32 @@
       "fb": "File Browser",
       "fn": "Filename",
       "s": "Size",
-      "egu": "ESP32",
-      "efu": "ESP32 manual flashing",
-      "cf": "Select firmware file...",
-      "ilfg": "Install latest",
+      "egu": "CZC firmware",
+      "efu": "Install firmware file",
+      "cf": "Choose file",
       "zu": "Zigbee update (in develop)",
-      "saf": "Show available...",
-      "zgu": "Zigbee",
+      "saf": "All versions and release notes",
+      "zgu": "Radio module",
       "eznr": "Erase NVRAM",
-      "ulcc": "Unlearn ZigBee Router"
+      "ulcc": "Unlearn ZigBee Router",
+      "zbc": "Choose radio firmware",
+      "upto": "Update to {{ver}}",
+      "inst": "Installed",
+      "ltst": "Latest",
+      "utd": "Up to date",
+      "ua": "Update available",
+      "ltna": "Couldn't be loaded",
+      "dev": "Development build",
+      "chip": "Chip",
+      "zbm": "Mode",
+      "rm": {
+        "c": "Zigbee coordinator",
+        "r": "Zigbee router",
+        "t": "OpenThread"
+      },
+      "fdsc": "For test builds or devices without internet access. Use the czc_fw_….ota.bin file.",
+      "auto": "Automatic check: {{days}} at {{time}}, auto-install {{ai}}.",
+      "chg": "Change settings"
     },
     "lo": {
       "pt": "Login - CZC",
@@ -390,20 +407,26 @@
         "msg": "This will erase ALL settings."
       },
       "fu": {
-        "tt": "CZC FIRMWARE UPDATE",
-        "lfm": "Updating from local file.",
-        "gvm": "Updating to {{ver}} GitHub release.",
-        "glm": "Updating to latest GitHub release.",
-        "wm": "It will disconnect ALL socket connections",
-        "wdm": "Waiting for device...",
-        "fri": "Fetching firmware info...",
-        "lgds": "Downloading latest GitHub release...",
-        "vgds": "Downloading release {{ver}} from GitHub...",
-        "ucr": "Update complete! Rebooting!",
-        "prgs": "Update: {{per}}%",
+        "tt": "Update CZC firmware",
+        "lfm": "The selected file will be installed.",
+        "gvm": "Version {{ver}} will be downloaded from GitHub and installed.",
+        "glm": "The latest version will be downloaded from GitHub and installed.",
+        "wm": "The CZC will restart afterwards. Zigbee2MQTT or Home Assistant will briefly lose the connection.",
+        "wdm": "Waiting for the CZC …",
+        "fri": "Loading versions …",
+        "lgds": "Downloading the latest version …",
+        "vgds": "Downloading {{ver}} …",
+        "ucr": "Done. The CZC is restarting …",
+        "prgs": "Installing: {{per}} %",
         "dwnl": "Downloading firmware: {{per}} %",
         "flsh": "Updating firmware: {{per}} %",
-        "gvt": "GitHub releases"
+        "gvt": "CZC firmware versions",
+        "bn": "new",
+        "bi": "installed",
+        "bo": "older",
+        "au": "Update",
+        "ri": "Reinstall",
+        "dg": "Downgrade"
       },
       "ws": {
         "tt": "Wi-Fi network connection",
@@ -424,12 +447,14 @@
       "efr": "Error while retrieving firmware information<br>Check the network!",
       "ncf": "The coordinator firmware is missing.",
       "nrf": "The router firmware is missing.",
-      "ot": "Zigbee OTA update",
+      "ot": "Radio module firmware",
       "rfm": "Getting information about the firmware...",
-      "ntf": "The Thread firmware is missing.",
       "dtt": "OpenThread",
       "cte": "Click to expand info",
-      "ccn": "You can't update while Clients (Zigbee2MQTT, Home Assistant, etc.) are connected!"
+      "ccn": "You can't update while Clients (Zigbee2MQTT, Home Assistant, etc.) are connected!",
+      "uni": "OpenThread is now part of the new CZC Unified firmware (alpha), which supports both Zigbee and Thread. It has to be installed via USB because the flash layout has changed. Your settings will be lost.",
+      "unl": "USB installation guide",
+      "ntf": "The Thread firmware is missing."
     },
     "ss": {
       "tt": "SETTINGS SAVED",
@@ -455,8 +480,7 @@
   "ts": {
     "esp": {
       "upd": {
-        "tt": "ESP32 update available 🚀",
-        "msg": "New firmware ({{ver}}) was found on GitHub. It was downloaded {{count}} times."
+        "tt": "Firmware update available"
       },
       "beta": {
         "tt": "FW beta feedback",
@@ -473,8 +497,8 @@
         "tt": "No firmware found"
       },
       "upd": {
-        "tt": "New Zigbee firmware found 🌟",
-        "msg": "A newer version of firmware for the Zigbee module has been found."
+        "tt": "New radio module firmware",
+        "msg": "A newer firmware is available for the radio module."
       }
     }
   },

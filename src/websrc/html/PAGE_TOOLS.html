@@ -243,32 +243,37 @@
       <div class="row masonry" data-masonry='{"percentPosition": true }'>
 
         <div class="col-sm-12 col-md-6 mb-4">
-          <div class='card card-update'>
+          <div class='card'>
             <div class="card-header fw-bold">
               <svg class="card_icon" fill="currentColor" viewBox="0 0 16 16">
                 <use xlink:href="icons.svg#github" />
               </svg><span data-i18n="p.to.egu"></span>
             </div>
-            <div class='card-body card-body-update'>
-              <div class="container" style="flex-direction: column; display: flex; align-items: center;">
-                <button type="button" id="upd_esp_git" class="btn btn-outline-warning col-sm-8 mb-2"
-                  data-i18n="p.to.ilfg"></button>
-                <button type="button" id="info_esp_git" class="btn btn-outline-warning col-sm-8 mt-2"
+            <div class='card-body'>
+              <table class="table table-sm mb-3">
+                <tr><td data-i18n="p.to.inst"></td><td class="text-end fw-bold" id="espVerInst"></td></tr>
+                <tr><td data-i18n="p.to.ltst"></td><td class="text-end"><span id="espVerLatest"></span> <span class="badge" id="espVerState"></span></td></tr>
+              </table>
+              <div class="d-flex flex-column align-items-center">
+                <button type="button" id="upd_esp_git" class="btn btn-warning col-sm-8 mb-2" hidden></button>
+                <button type="button" id="info_esp_git" class="btn btn-outline-warning col-sm-8"
                   data-i18n="p.to.saf"></button>
               </div>
-              </form>
+              <div class="small text-muted text-center mt-3"><span id="updAutoInfo"></span>
+                <a href="/general" data-i18n="p.to.chg"></a></div>
             </div>
           </div>
         </div>
 
         <div class="col-sm-12 col-md-6 mb-4">
-          <div class='card card-update'>
+          <div class='card'>
             <div class="card-header fw-bold">
               <svg class="card_icon" fill="currentColor" viewBox="0 0 16 16">
                 <use xlink:href="icons.svg#file" />
               </svg><span data-i18n="p.to.efu"></span>
             </div>
-            <div class='card-body card-body-update' style="padding: 0 !important;">
+            <div class='card-body text-center'>
+              <p class="small text-muted" data-i18n="p.to.fdsc"></p>
               <form class="container fw_form" method='POST' action='#' enctype='multipart/form-data'
                 id='esp_upload_form'>
                 <input type='file' name='update' id='file' onchange='sub_esp(this)' style=display:none accept='.bin'>
@@ -308,16 +313,20 @@
         </div>
 
         <div class="col-sm-12 col-md-6 mb-4">
-          <div class='card card-update'>
+          <div class='card'>
             <div class="card-header fw-bold">
               <svg class="card_icon" fill="currentColor" viewBox="0 0 16 16">
                 <use xlink:href="icons.svg#github" />
-              </svg><span data-i18n="p.to.zgu"></span>
+              </svg><span data-i18n="p.to.zgu"></span><span id="zbChipName"></span>
             </div>
-            <div class='card-body card-body-update'>
-              <div class="container">
-                <button type="button" id="upd_zb_git" class="btn btn-outline-primary col-sm-8 mb-2"
-                  data-i18n="p.to.saf"></button>
+            <div class='card-body'>
+              <table class="table table-sm mb-3">
+                <tr><td data-i18n="p.to.inst"></td><td class="text-end"><b id="zbVerInst"></b> <span class="badge bg-warning text-dark" id="zbVerState" data-i18n="p.to.ua" hidden></span></td></tr>
+                <tr><td data-i18n="p.to.zbm"></td><td class="text-end" id="zbModeName"></td></tr>
+              </table>
+              <div class="d-flex flex-column align-items-center">
+                <button type="button" id="upd_zb_git" class="btn btn-outline-primary col-sm-8"
+                  data-i18n="p.to.zbc"></button>
               </div>
             </div>
           </div>
