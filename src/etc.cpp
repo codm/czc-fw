@@ -201,6 +201,34 @@ float readTemperature(bool clear)
   }
 }
 
+// Why the ESP32 last started, for the web log and status page.
+const char *resetReasonText()
+{
+  switch (esp_reset_reason())
+  {
+  case ESP_RST_POWERON:
+    return "power on";
+  case ESP_RST_EXT:
+    return "reset pin";
+  case ESP_RST_SW:
+    return "restart by firmware (update, settings or button)";
+  case ESP_RST_PANIC:
+    return "crash (panic)";
+  case ESP_RST_INT_WDT:
+  case ESP_RST_TASK_WDT:
+  case ESP_RST_WDT:
+    return "watchdog (firmware hung)";
+  case ESP_RST_DEEPSLEEP:
+    return "wake from deep sleep";
+  case ESP_RST_BROWNOUT:
+    return "brownout (supply voltage too low)";
+  case ESP_RST_SDIO:
+    return "SDIO";
+  default:
+    return "unknown";
+  }
+}
+
 float getCPUtemp(bool clear)
 {
   float CPUtemp = 0.0;

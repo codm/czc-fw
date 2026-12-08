@@ -512,7 +512,7 @@ void hex2bin(uint8_t *out, const char *in)
 static void apiGetLog()
 {
     String result;
-    result = logPrint();
+    result = serverWeb.hasArg("events") ? eventPrint() : logPrint();
     serverWeb.send(HTTP_CODE_OK, contTypeText, result);
 }
 
@@ -1658,6 +1658,7 @@ static inline void getRootMode(DynamicJsonDocument &doc){
 static inline void getRootUptime(DynamicJsonDocument &doc)
 {
     doc["uptime"] = millis(); // readableTime;
+    doc["resetReason"] = resetReasonText();
 }
 
 static inline void getRootCpuTemp(DynamicJsonDocument &doc)
@@ -1889,30 +1890,34 @@ void handleZigbeeRestart()
 }
 /* ----- Multi-tool support | END -----*/
 
-void printLogTime()
+String logTime()
 {
-    String tmpTime;
-    unsigned long timeLog = millis();
-    tmpTime = String(timeLog, DEC);
-    logPush('[');
-    for (int j = 0; j < tmpTime.length(); j++)
-    {
-        logPush(tmpTime[j]);
-    }
-    logPush(']');
+    // Local wall-clock time once NTP has synced (same format as the ioBroker log,
+    // so customers can match events); milliseconds since boot before that.
+    time_t now = time(nullptr);
+    struct tm tmNow;
+    char buf[20];
+    // TZ is set by setClock(); after a soft reset the clock already runs before that, in UTC
+    if (now > 946684800 && getenv("TZ") && localtime_r(&now, &tmNow) && strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", &tmNow))
+        return buf;
+    return String(millis(), DEC);
 }
 
 void printLogMsg(String msg)
 {
-    printLogTime();
-    logPush(' ');
-    logPush('|');
-    logPush(' ');
-    for (int j = 0; j < msg.length(); j++)
+    // Console gets everything (incl. the socket traffic dump), the event log only
+    // these messages, so connection events are not pushed out by Zigbee traffic.
+    String line = "[" + logTime() + "] | " + msg + "\n";
+    // Called from loop(), the network event task, MQTT and timer tasks: keep lines whole
+    // and the ring buffer counters consistent.
+    static SemaphoreHandle_t lock = xSemaphoreCreateMutex();
+    xSemaphoreTake(lock, portMAX_DELAY);
+    for (int j = 0; j < line.length(); j++)
     {
-        logPush(msg[j]);
+        logPush(line[j]);
+        eventPush(line[j]);
     }
-    logPush('\n');
+    xSemaphoreGive(lock);
     LOGI("%s", msg.c_str());
 }
 

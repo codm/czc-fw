@@ -248,6 +248,8 @@ void NetworkEvent(WiFiEvent_t event)
 {
   const char *wifiKey = "WiFi";
   const char *ethKey = "ETH";
+  // Web log only on state changes: STA_DISCONNECTED repeats on every failed reconnect.
+  static bool ethLink = false, wifiUp = false;
   //esp_err_t result5;
   switch (event)
   {
@@ -258,6 +260,9 @@ void NetworkEvent(WiFiEvent_t event)
     break;
   case ARDUINO_EVENT_ETH_CONNECTED: // 20: // SYSTEM_EVENT_ETH_CONNECTED:
     LOGD("%s Connected", ethKey);
+    if (!ethLink)
+      printLogMsg("[ETH] Link up, " + String(ETH.linkSpeed()) + " Mbps" + (ETH.fullDuplex() ? "" : " half duplex"));
+    ethLink = true;
     break;
   case ARDUINO_EVENT_ETH_GOT_IP: // 22: // SYSTEM_EVENT_ETH_GOT_IP:
     // startServers();
@@ -269,12 +274,16 @@ void NetworkEvent(WiFiEvent_t event)
          ETH.dnsIP().toString().c_str(),
          ETH.linkSpeed());
 
+    printLogMsg("[ETH] Got IP " + ETH.localIP().toString());
     vars.connectedEther = true;
     checkDNS(true);
     // ConfigSettings.disconnectEthTime = 0;
     break;
   case ARDUINO_EVENT_ETH_DISCONNECTED: // 21:  //SYSTEM_EVENT_ETH_DISCONNECTED:
     LOGD("%s Disconnected", ethKey);
+    if (ethLink)
+      printLogMsg("[ETH] Link down (cable, switch or PoE)");
+    ethLink = false;
     vars.connectedEther = false;
     // ConfigSettings.disconnectEthTime = millis();
     if (tmrNetworkOverseer.state() == STOPPED) //&& systemCfg.workMode == WORK_MODE_NETWORK)
@@ -301,6 +310,9 @@ void NetworkEvent(WiFiEvent_t event)
          WiFi.gatewayIP().toString().c_str(),
          WiFi.dnsIP().toString().c_str());
     checkDNS(true);
+    if (!wifiUp)
+      printLogMsg("[WiFi] Connected, IP " + WiFi.localIP().toString() + ", RSSI " + String(WiFi.RSSI()) + " dBm");
+    wifiUp = true;
     LOGD("WiFi TX %s", String(WiFi.getTxPower()));
 
     /*result5 = esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N);
@@ -326,6 +338,9 @@ void NetworkEvent(WiFiEvent_t event)
     break;
   case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: // SYSTEM_EVENT_STA_DISCONNECTED:
     LOGD("%s STA DISCONNECTED", wifiKey);
+    if (wifiUp)
+      printLogMsg("[WiFi] Disconnected");
+    wifiUp = false;
     if (tmrNetworkOverseer.state() == STOPPED)
     {
       tmrNetworkOverseer.start();
@@ -667,6 +682,7 @@ void setup()
     LOGI("[ZB] role: %s", String(systemCfg.zbRole));
   }
   LOGI("[ESP] FW: %s", String(VERSION));
+  printLogMsg(String("[ESP] Started, FW ") + VERSION + ", last reset: " + resetReasonText());
 
   LOGI("Load cfg %s", hwConfig.board);
 
@@ -682,38 +698,70 @@ WiFiClient client[10];
 // mark a healthy client as disconnected for good (#14). Same check as
 // NetworkClient::connected() in arduino-esp32 3.x: peek one byte and look at
 // errno only when recv() failed.
-static bool socketAlive(WiFiClient &c)
+// why: set to a short reason for the web log when the socket is dead.
+static bool socketAlive(WiFiClient &c, const char **why = nullptr)
 {
+  const char *reason = nullptr;
   if (c.fd() < 0)
-    return false;
-  // recv() sets errno (ENOTCONN after FIN). Restore it, or WebServer's
-  // connected() picks it up and resets a healthy HTTP client: the same bug.
-  int savedErrno = errno;
-  uint8_t b;
-  int res = recv(c.fd(), &b, 1, MSG_DONTWAIT | MSG_PEEK);
-  int err = errno;
-  errno = savedErrno;
-  if (res > 0)
-    return true; // data pending
-  if (res == 0)
-    return false; // peer closed (FIN)
-  switch (err)
+    reason = "socket closed after a send/receive error";
+  else
   {
-  case ENOTCONN:
-  case EPIPE:
-  case ECONNRESET:
-  case ECONNREFUSED:
-  case ECONNABORTED:
-    return false;
-  default: // EWOULDBLOCK (idle), ENOENT (vfs), anything else: keep it, like 2.0.x
-    return true;
+    // recv() sets errno (ENOTCONN after FIN). Restore it, or WebServer's
+    // connected() picks it up and resets a healthy HTTP client: the same bug.
+    int savedErrno = errno;
+    uint8_t b;
+    int res = recv(c.fd(), &b, 1, MSG_DONTWAIT | MSG_PEEK);
+    int err = errno;
+    errno = savedErrno;
+    if (res > 0)
+      return true; // data pending
+    if (res == 0)
+      reason = "closed by client";
+    else
+      switch (err)
+      {
+      case ECONNRESET:
+        reason = "reset by client";
+        break;
+      case ECONNABORTED: // lwIP aborts the connection on keepalive or retransmit timeout
+      case ETIMEDOUT:
+        reason = "connection lost, client not responding";
+        break;
+      case ENOTCONN:
+      case EPIPE:
+      case ECONNREFUSED:
+        reason = "connection lost";
+        break;
+      default: // EWOULDBLOCK (idle), ENOENT (vfs), anything else: keep it, like 2.0.x
+        return true;
+      }
   }
+  if (why)
+    *why = reason;
+  return false;
 }
+
+// Detect clients that vanished without closing (cable pulled, host crashed):
+// lwIP probes an idle connection after 30 s and drops it after 3 unanswered
+// probes 10 s apart. Without this a dead client keeps its slot forever.
+static void socketKeepalive(WiFiClient &c)
+{
+  int on = 1, idle = 30, interval = 10, count = 3;
+  setsockopt(c.fd(), SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
+  setsockopt(c.fd(), IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+  setsockopt(c.fd(), IPPROTO_TCP, TCP_KEEPINTVL, &interval, sizeof(interval));
+  setsockopt(c.fd(), IPPROTO_TCP, TCP_KEEPCNT, &count, sizeof(count));
+}
+
+static IPAddress clientIp[MAX_SOCKET_CLIENTS];
+static unsigned long clientSince[MAX_SOCKET_CLIENTS];
 
 void socketClientConnected(int client, IPAddress ip)
 {
   if (vars.connectedSocket[client] != true)
   {
+    clientIp[client] = ip;
+    clientSince[client] = millis();
     printLogMsg("Connected client " + String(client + 1) + " from " + ip.toString().c_str());
     if (vars.connectedClients == 0)
     {
@@ -726,11 +774,16 @@ void socketClientConnected(int client, IPAddress ip)
   }
 }
 
-void socketClientDisconnected(int client)
+void socketClientDisconnected(int client, const char *why)
 {
   if (vars.connectedSocket[client] != false)
   {
-    LOGD("Disconnected client %d", client);
+    // lwIP aborts every connection when the CZC loses its IP on link down:
+    // that is not the client's fault, say so.
+    if (!vars.connectedEther && WiFi.status() != WL_CONNECTED)
+      why = "CZC lost its network link";
+    printLogMsg("Disconnected client " + String(client + 1) + " from " + clientIp[client].toString() +
+                " after " + String((millis() - clientSince[client]) / 1000) + " s: " + (why ? why : "unknown"));
     vars.connectedSocket[client] = false;
     vars.connectedClients--;
     if (vars.connectedClients == 0)
@@ -854,12 +907,15 @@ void loop(void)
       {
         for (byte i = 0; i < MAX_SOCKET_CLIENTS; i++)
         {
-          if (!socketAlive(client[i]))
+          const char *why = nullptr;
+          if (!socketAlive(client[i], &why))
           {
             if (client[i].fd() >= 0)
             {
               client[i].stop();
             }
+            // the slot may die and be reused in the same pass: log it before it is overwritten
+            socketClientDisconnected(i, why);
             if (systemCfg.fwEnabled)
             {
               WiFiClient TempClient2 = server.available();
@@ -867,6 +923,7 @@ void loop(void)
               {
                 printLogMsg(String("[SOCK IP WHITELIST] Accepted connection from IP: ") + TempClient2.remoteIP().toString());
                 client[i] = TempClient2;
+                socketKeepalive(client[i]);
                 continue;
               }
               else
@@ -877,17 +934,22 @@ void loop(void)
             else
             {
               client[i] = server.available();
+              socketKeepalive(client[i]);
               continue;
             }
           }
         }
         WiFiClient TempClient = server.available();
+        if (TempClient)
+          printLogMsg("Rejected client from " + TempClient.remoteIP().toString() + ": all " +
+                      String(MAX_SOCKET_CLIENTS) + " client slots in use");
         TempClient.stop();
       }
 
       for (byte cln = 0; cln < MAX_SOCKET_CLIENTS; cln++)
       {
-        if (socketAlive(client[cln]))
+        const char *why = nullptr;
+        if (socketAlive(client[cln], &why))
         {
           socketClientConnected(cln, client[cln].remoteIP());
           while (client[cln].available())
@@ -905,7 +967,7 @@ void loop(void)
         {
           if (client[cln].fd() >= 0)
             client[cln].stop(); // free the dead socket now, don't poll it every pass
-          socketClientDisconnected(cln);
+          socketClientDisconnected(cln, why);
         }
       }
 
