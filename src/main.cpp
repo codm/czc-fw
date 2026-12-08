@@ -429,7 +429,8 @@ void connectWifi()
     }
     else
     {
-      WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE, INADDR_NONE);
+      // Not INADDR_NONE: lwIP's macro turns it into 255.255.255.255 here, which sets that as static IP
+      WiFi.config(IPAddress(), IPAddress(), IPAddress(), IPAddress());
       LOGD("Try DHCP");
     }
     WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
