@@ -913,81 +913,107 @@ void ledTask(void *parameter)
   }
 }
 
+// Numeric compare of "major.minor.patch" ("2.1.10" > "2.1.9"); a single number
+// such as a Zigbee date "20250321" is just the major part. Suffixes are ignored.
 int compareVersions(String v1, String v2)
 {
-  int v1_major = v1.substring(0, v1.indexOf('.')).toInt();
-  int v2_major = v2.substring(0, v2.indexOf('.')).toInt();
+  int a[3] = {}, b[3] = {};
+  sscanf(v1.c_str(), "%d.%d.%d", &a[0], &a[1], &a[2]);
+  sscanf(v2.c_str(), "%d.%d.%d", &b[0], &b[1], &b[2]);
+  for (int i = 0; i < 3; i++)
+    if (a[i] != b[i])
+      return a[i] - b[i];
+  return 0;
+}
 
-  if (v1_major != v2_major)
+// The check runs in its own task: two HTTPS requests can take over 10 s and
+// would stall the serial bridge in loop(). Installs still run from loop().
+static volatile bool updCheckRunning = false;
+static volatile bool updPending = false;
+static String updEspUrl, updZbUrl; // written by the task before updPending is set
+
+static void updateCheckTask(void *)
+{
+  const char *ESPkey = "ESP";
+  const char *ZBkey = "ZB";
+  const char *FoundKey = "Found ";
+  const char *NewFwKey = " new fw: ";
+  String latestReleaseUrlEsp = fetchLatestEspFw();
+  String latestReleaseUrlZb = fetchLatestZbFw();
+  String latestVersionEsp = extractVersionFromURL(latestReleaseUrlEsp);
+  String latestVersionZb = extractVersionFromURL(latestReleaseUrlZb);
+
+  LOGD("%s %s", ESPkey, latestVersionEsp.c_str());
+  LOGD("%s %s", ZBkey, latestVersionZb.c_str());
+
+  String subVersion = String(VERSION).substring(1);
+  String espUrl, zbUrl;
+
+  if (latestVersionEsp.length() > 0 && compareVersions(latestVersionEsp, subVersion) > 0)
   {
-    return v1_major - v2_major;
+    vars.updateEspAvail = true;
+    printLogMsg(String(FoundKey) + String(ESPkey) + String(NewFwKey) + latestVersionEsp);
+    espUrl = latestReleaseUrlEsp;
+  }
+  else
+  {
+    vars.updateEspAvail = false;
   }
 
-  String v1_suffix = v1.substring(v1.indexOf('.') + 1);
-  String v2_suffix = v2.substring(v2.indexOf('.') + 1);
+  if (CCTool.chip.fwRev > 0 && latestVersionZb.length() > 0 && compareVersions(latestVersionZb, String(CCTool.chip.fwRev)) > 0)
+  {
+    vars.updateZbAvail = true;
+    printLogMsg(String(FoundKey) + String(ZBkey) + String(NewFwKey) + latestVersionZb);
+    zbUrl = latestReleaseUrlZb;
+  }
+  else
+  {
+    vars.updateZbAvail = false;
+  }
 
-  if (v1_suffix.length() == 0)
-    return -1;
-  if (v2_suffix.length() == 0)
-    return 1;
-
-  return v1_suffix.compareTo(v2_suffix);
+  if (systemCfg.updAutoInst && (espUrl.length() || zbUrl.length()))
+  {
+    updEspUrl = espUrl;
+    updZbUrl = zbUrl;
+    updPending = true;
+  }
+  updCheckRunning = false;
+  vTaskDelete(NULL);
 }
 
 void checkUpdateAvail()
 {
-  if (!vars.apStarted)
+  if (vars.apStarted || updCheckRunning || updPending)
+    return;
+  updCheckRunning = true;
+  // core 0, priority 1: the TLS handshake takes ~0.5 s of CPU and must not
+  // preempt loop() (bridge) on core 1
+  if (xTaskCreatePinnedToCore(updateCheckTask, "updCheck", 8192, NULL, 1, NULL, 0) != pdPASS)
   {
-    const char *ESPkey = "ESP";
-    const char *ZBkey = "ZB";
-    const char *FoundKey = "Found ";
-    const char *NewFwKey = " new fw: ";
-    const char *TryKey = "try to install";
-    String latestReleaseUrlEsp = fetchLatestEspFw();
-    String latestReleaseUrlZb = fetchLatestZbFw();
-    String latestVersionEsp = extractVersionFromURL(latestReleaseUrlEsp);
-    String latestVersionZb = extractVersionFromURL(latestReleaseUrlZb);
+    updCheckRunning = false;
+    LOGW("cannot start update check task");
+  }
+}
 
-    LOGD("%s %s", ESPkey, latestVersionEsp.c_str());
-    LOGD("%s %s", ZBkey, latestVersionZb.c_str());
-
-    String sVersion(VERSION);
-    LOGD("sVersion: %s", sVersion);
-    String subVersion = sVersion.substring(1);
-    LOGD("SubVer: %s", subVersion);
-
-    if (latestVersionEsp.length() > 0 && compareVersions(latestVersionEsp, subVersion) > 0)
-    {
-      vars.updateEspAvail = true;
-      printLogMsg(String(FoundKey) + String(ESPkey) + String(NewFwKey) + latestVersionEsp);
-      if (systemCfg.updAutoInst)
-      {
-        printLogMsg(String(TryKey));
-        getEspUpdate(latestReleaseUrlEsp);
-      }
-    }
-    else
-    {
-      vars.updateEspAvail = false;
-    }
-
-    if (CCTool.chip.fwRev > 0 && latestVersionZb.length() > 0 && compareVersions(latestVersionZb, String(CCTool.chip.fwRev)) > 0)
-    {
-      vars.updateZbAvail = true;
-      printLogMsg(String(FoundKey) + String(ZBkey) + String(NewFwKey) + latestVersionZb);
-      if (systemCfg.updAutoInst)
-      {
-        printLogMsg(String(TryKey));
-        const char* zigbee_firmware_path= "/zigbee/firmware.bin";
-        if(!flashZigbeefromURL(latestReleaseUrlZb.c_str(), zigbee_firmware_path, CCTool))
-          DEBUG_PRINTLN("[ETC, AUTO UPDATE] Error while downloading and flashing Zigbee firmware from link");
-        ESP.restart();
-      }
-    }
-    else
-    {
-      vars.updateZbAvail = false;
-    }
+// Called from loop(): installs what the check task found (auto install only)
+void runPendingUpdate()
+{
+  if (!updPending)
+    return;
+  updPending = false;
+  const char *TryKey = "try to install";
+  if (updEspUrl.length())
+  {
+    printLogMsg(String(TryKey));
+    getEspUpdate(updEspUrl); // restarts on success
+  }
+  if (updZbUrl.length())
+  {
+    printLogMsg(String(TryKey));
+    const char *zigbee_firmware_path = "/zigbee/firmware.bin";
+    if (!flashZigbeefromURL(updZbUrl.c_str(), zigbee_firmware_path, CCTool))
+      DEBUG_PRINTLN("[ETC, AUTO UPDATE] Error while downloading and flashing Zigbee firmware from link");
+    ESP.restart();
   }
 }
 

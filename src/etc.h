@@ -52,5 +52,6 @@ void ledTask(void *parameter);
 String getTime();
 
 void checkUpdateAvail();
+void runPendingUpdate();
 
 int numOfConnectedClients();

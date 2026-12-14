@@ -102,6 +102,12 @@ void startSocketServer()
 
 void startServers(bool usb = false)
 {
+  // startAP(true) calls this on every network fallback: a second run would
+  // add cron alarms, tasks, MQTT timers and web handlers each time
+  static bool started = false;
+  if (started)
+    return;
+  started = true;
 
   if (!vars.apStarted)
   {
@@ -170,6 +176,10 @@ void handleTmrNetworkOverseer()
     {
       LOGD("WIFI CONNECTED");
       tmrNetworkOverseer.stop();
+      if (vars.apStarted)
+      {
+        startAP(false); // the fallback AP is open: never leave it on
+      }
       if (!vars.firstUpdCheck)
       {
         checkUpdateAvail();
@@ -1008,5 +1018,6 @@ void loop(void)
       dnsServer.processNextRequest();
     }
     Cron.delay();
+    runPendingUpdate();
   }
 }
