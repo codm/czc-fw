@@ -325,7 +325,9 @@
       "chg": "Change settings",
       "fil": "Install from file",
       "zfd": "For test builds or your own firmware. Use a .bin or .hex file for this radio chip.",
-      "evl": "Event log"
+      "evl": "Event log",
+      "fdoc": "Step by step:",
+      "fdl": "Firmware update via the web interface"
     },
     "lo": {
       "pt": "Login - CZC",

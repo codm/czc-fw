@@ -2392,6 +2392,7 @@ function renderFwInfo() {
 		: t("p.ge.u.d." + ["", "mn", "tu", "wd", "th", "fr", "sa", "su"][f.updDays]);
 	$("#updAutoInfo").text(t("p.to.auto", { days: days, time: f.updHour, ai: t(f.autoIns ? "c.en" : "c.dis").toLowerCase() }));
 
+	$("#fwDocLink").attr("href", docsUrl("zigbee/tutorials/firmware-update-webinterface/"));
 	$("#zbChipName").text(f.chip ? " (" + f.chip.split("_")[0] + ")" : "");
 	$("#zbVerInst").text(f.zbVer || "");
 	$("#zbVerState").prop("hidden", !f.zbUpd);

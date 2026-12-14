@@ -422,7 +422,9 @@
       "chg": "Einstellungen ändern",
       "fil": "Aus Datei installieren",
       "zfd": "Für Testversionen oder eigene Firmware. Benötigt wird eine .bin- oder .hex-Datei für diesen Funkchip.",
-      "evl": "Ereignis-Log"
+      "evl": "Ereignis-Log",
+      "fdoc": "Schritt für Schritt erklärt:",
+      "fdl": "Firmware-Update über die Weboberfläche"
     },
     "vp": {
       "hn": {
