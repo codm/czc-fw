@@ -339,13 +339,30 @@ void handleNotFound()
     serverWeb.send       (404, "text/plain", message);
 }
 
+// Reports a failed ESP update to the log and the web UI. code: dl (download), up (update
+// writer); the UI translates it, detail stays as is.
+static void espUpdateError(const char *code, const String &detail)
+{
+    printLogMsg(String("[ESP] Update failed (") + code + "): " + detail);
+    sendEventSafe(tagESP_FW_err, String(code) + "|" + detail);
+}
+
+// Update.end() passed: tell the UI, give the event time to leave, restart.
+static void espUpdateDone()
+{
+    printLogMsg("[ESP] Update written, restarting");
+    sendEventSafe(tagESP_FW_info, String("restart"));
+    delay(500);
+    ESP.restart();
+}
+
 void handleUpdateRequest()
 {
-    serverWeb.sendHeader ("Connection",
-                          "close");
-    serverWeb.send       (HTTP_CODE_OK,
-                          contTypeText,
-                          "Upload OK. Try to flash...");
+    serverWeb.sendHeader("Connection", "close");
+    if (Update.hasError())
+        serverWeb.send(HTTP_CODE_INTERNAL_SERVER_ERROR, contTypeText, Update.errorString());
+    else
+        serverWeb.send(HTTP_CODE_OK, contTypeText, "Upload OK. Try to flash...");
 }
 
 void handleEspUpdateUpload()
@@ -356,44 +373,33 @@ void handleEspUpdateUpload()
     }
 
     HTTPUpload &upload = serverWeb.upload();
-    static long contentLength = 0;
     if (upload.status == UPLOAD_FILE_START)
     {
-        contentLength = serverWeb.header("Content-Length").toInt();
-        LOGD ("hostHeader: %s",
-              serverWeb.hostHeader());
-        LOGD ("contentLength: %s",
-              String(contentLength));
-        LOGD ("Update ESP from file %s size: %s",
-              String(upload.filename.c_str()),
-              String(upload.totalSize));
-        LOGD ("upload.currentSize %s",
-              String(upload.currentSize));
-        if (!Update.begin(contentLength))
-        {
-            Update.printError(Serial);
-        }
+        // Content-Length is the multipart body, a bit larger than the image; end(true) trims it
+        long contentLength = serverWeb.header("Content-Length").toInt();
+        LOGD("Update ESP from file %s, %ld bytes", upload.filename.c_str(), contentLength);
+        if (!Update.begin(contentLength > 0 ? contentLength : UPDATE_SIZE_UNKNOWN))
+            espUpdateError("up", Update.errorString());
         Update.onProgress(progressFunc);
     }
     else if (upload.status == UPLOAD_FILE_WRITE)
     {
-        if (Update.write(upload.buf, upload.currentSize) != upload.currentSize)
-        {
-            Update.printError(Serial);
-        }
+        if (!Update.hasError() && Update.write(upload.buf, upload.currentSize) != upload.currentSize)
+            espUpdateError("up", Update.errorString());
     }
     else if (upload.status == UPLOAD_FILE_END)
     {
+        if (Update.hasError())
+            return; // already reported
         if (Update.end(true))
-        {
-            LOGD("Update success. Rebooting...");
-            ESP.restart();
-        }
+            espUpdateDone();
         else
-        {
-            LOGD("Update error: ");
-            Update.printError(Serial);
-        }
+            espUpdateError("up", Update.errorString());
+    }
+    else if (upload.status == UPLOAD_FILE_ABORTED)
+    {
+        Update.abort();
+        espUpdateError("dl", "upload aborted");
     }
 }
 
@@ -1890,21 +1896,17 @@ void printLogMsg(String msg)
 
 void progressFunc(unsigned int progress, unsigned int total)
 {
-    float percent = ((float)progress / total) * 100.0;
-
-    sendEventSafe(tagESP_FW_prgs, String(percent));
-    // printLogMsg(String(percent));
-
-#ifdef DEBUG
-    if (int(percent) % 5 == 0)
+    static float last = -2;
+    float percent = total ? (float)progress / total * 100.0f : 0;
+    if (percent < last)
+        last = -2; // new update
+    // whole-percent steps like the CC update; Update calls this every 4 KB
+    if (percent - last >= 1 || percent >= 100)
     {
-        LOGD("Update ESP32 progress: %s of %s | %s%", String(progress), String(total), String(percent));
+        last = percent;
+        sendEventSafe(tagESP_FW_prgs, String(percent));
     }
-#endif
 };
-
-int totalLength;       // total size of firmware
-int currentLength = 0; // current size of written firmware
 
 void getEspUpdate(String esp_fw_url)
 {
@@ -1918,63 +1920,68 @@ void getEspUpdate(String esp_fw_url)
     http.begin(client, esp_fw_url);
     http.addHeader("Content-Type", "application/octet-stream");
 
-    // Get file, just to check if each reachable
     int resp = http.GET();
-    LOGD("Response: %s", String(resp));
-    // If file is reachable, start downloading
-    if (resp == HTTP_CODE_OK)
+    if (resp != HTTP_CODE_OK)
     {
-        // get length of document (is -1 when Server sends no Content-Length header)
-        totalLength = http.getSize();
-        // transfer to local variable
-        int len = totalLength;
-        // this is required to start firmware update process
-        Update.begin(totalLength);
-        Update.onProgress(progressFunc);
-        LOGI("FW Size: %s", String(totalLength));
-        // create buffer for read
-        uint8_t buff[128] = {0};
-        // get tcp stream
-        WiFiClient *stream = http.getStreamPtr();
-        // read all data from server
-        LOGI("Updating firmware...");
-        while (http.connected() && (len > 0 || len == -1))
-        {
-            // get available data size
-            size_t size = stream->available();
-            if (size)
-            {
-                // read up to 128 byte
-                int c = stream->readBytes(buff, ((size > sizeof(buff)) ? sizeof(buff) : size));
-                // pass to function
-                runEspUpdateFirmware(buff, c);
-                if (len > 0)
-                {
-                    len -= c;
-                }
-            }
-        }
+        espUpdateError("dl", resp > 0 ? "HTTP " + String(resp) : http.errorToString(resp));
+        http.end();
+        return;
     }
-    else
+
+    int total = http.getSize(); // -1 if the server sends no Content-Length
+    if (!Update.begin(total > 0 ? total : UPDATE_SIZE_UNKNOWN))
     {
-        LOGI("Cannot download firmware file.");
+        espUpdateError("up", Update.errorString());
+        http.end();
+        return;
+    }
+    Update.onProgress(progressFunc);
+    LOGI("FW Size: %d", total);
+
+    WiFiClient *stream = http.getStreamPtr();
+    uint8_t buff[128];
+    int received = 0;
+    unsigned long lastData = millis();
+    String error;
+    while ((total < 0 || received < total) && (http.connected() || stream->available()))
+    {
+        size_t size = stream->available();
+        if (size == 0)
+        {
+            if (millis() - lastData > 15000)
+            {
+                error = "no data for 15 s";
+                break;
+            }
+            delay(1);
+            continue;
+        }
+        int c = stream->readBytes(buff, size > sizeof(buff) ? sizeof(buff) : size);
+        if (Update.write(buff, c) != (size_t)c)
+            break; // Update has the error
+        received += c;
+        lastData = millis();
     }
     http.end();
-}
 
-void runEspUpdateFirmware(uint8_t *data, size_t len)
-{
-    Update.write(data, len);
-    currentLength += len;
-
-    // if current length of written firmware is not equal to total firmware size, repeat
-    if (currentLength != totalLength)
+    const char *code = "dl";
+    if (Update.hasError())
+    {
+        code = "up";
+        error = Update.errorString();
+    }
+    else if (error.isEmpty() && total > 0 && received != total)
+        error = "incomplete, " + String(received) + " of " + String(total) + " bytes";
+    if (!error.isEmpty())
+    {
+        Update.abort();
+        espUpdateError(code, error);
         return;
-    // only if currentLength == totalLength
-    Update.end(true);
-    LOGD("Update success. Rebooting...");
-    // Restart ESP32 to see changes
-    ESP.restart();
+    }
+    if (Update.end(true))
+        espUpdateDone();
+    else
+        espUpdateError("up", Update.errorString());
 }
 
 String fetchLatestEspFw()

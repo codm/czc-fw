@@ -120,3 +120,5 @@ const char *tagZB_FW_prgs = "zb.fp";
 const char *tagZB_FW_DW_prgs = "zb.dw";
 const char *tagZB_NV_prgs = "zb.nv";
 const char *tagESP_FW_prgs = "esp.fp";
+const char *tagESP_FW_info = "esp.fi";
+const char *tagESP_FW_err = "esp.fe";

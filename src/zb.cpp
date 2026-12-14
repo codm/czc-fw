@@ -16,6 +16,7 @@
 #include "mqtt.h"
 #include "const/keys.h"
 #include <string.h>
+#include <esp_rom_crc.h>
 
 extern struct SysVarsStruct vars;
 extern struct HwConfigStruct hwConfig;
@@ -41,20 +42,24 @@ bool zbFwCheck()
     // As long as the ROUTER Version doesn't work with this check this manual override will guarantee a return true in non COORDINATOR mode
     if(systemCfg.zbRole != COORDINATOR) return true;
 
-    const int maxAttempts = 3;
-    for (int attempt = 0; attempt < maxAttempts; attempt++)
+    // Z-Stack needs a few seconds after a reset before it answers (20250321: ~2 s,
+    // 20261207: ~6 s). Reset once if the first try fails, then poll without
+    // resetting again: every reset would restart that wait.
+    if (CCTool.checkFirmwareVersion()) // resets once itself if the CC was left in BSL
     {
-        if (CCTool.checkFirmwareVersion())
+        printLogMsg(tag_ZB + " FW: " + String(CCTool.chip.fwRev));
+        return true;
+    }
+    CCTool.restart();
+    const unsigned long timeoutMs = 15000;
+    unsigned long start = millis();
+    while (millis() - start < timeoutMs)
+    {
+        if (CCTool.checkFirmwareVersion()) // one try takes up to 1 s
         {
-            printLogMsg(tag_ZB + " FW: " + String(CCTool.chip.fwRev));
+            printLogMsg(tag_ZB + " FW: " + String(CCTool.chip.fwRev) + " (answered after " +
+                        String((millis() - start + 500) / 1000) + " s)");
             return true;
-        }
-        else
-        {
-            CCTool.restart();
-            int val = attempt + 1;
-            LOGD("Try: %d", val);
-            delay(500 * (val * val));
         }
     }
     printLogMsg(tag_ZB + " FW: Unknown! Check serial speed!");
@@ -138,171 +143,189 @@ void zbEraseNV(void *pvParameters)
     vTaskDelete(NULL);
 }
 
-bool flashZigbeefromURL(const char *url, const char *zigbee_firmware_path, CCTools &CCTool) {
-    bool update_successful = false;
+// Reports a failed CC update to the log and the web UI. code: dl (download), fs (file
+// system), er (erase), wr (write), vf (verify); the UI translates it, detail stays as is.
+static void zbFlashError(const char *code, const String &detail)
+{
+    printLogMsg(String("[ZB] Update failed (") + code + "): " + detail);
+    sendEventSafe(tagZB_FW_err, String(code) + "|" + detail);
+}
 
+bool flashZigbeefromURL(const char *url, const char *zigbee_firmware_path, CCTools &CCTool) {
     ledControl.modeLED.mode = LED_BLINK_3Hz;
     vars.zbFlashing = true;
 
     // Remove first if the previous firmware download had an error and the file was not deleted
     removeFileFromFS(zigbee_firmware_path);
-    zigbee_firmware_path = downloadFirmwareFromGithub(url);
-    if(zigbee_firmware_path != nullptr) {
-        update_successful = eraseWriteZbFile(zigbee_firmware_path,CCTool) && removeFileFromFS(zigbee_firmware_path);  
-        if(!update_successful) {
-            DEBUG_PRINTLN("[FLASH] Error while flashing or erasing file -> function returned false");
-        }
-    }
-    else {
-        sendEventSafe(tagZB_FW_err, String("Failed!"));
-        DEBUG_PRINTLN("[HTTP] download returned file nullptr");
-    }
+    const char *file = downloadFirmwareFromGithub(url);
+    bool update_successful = file != nullptr && eraseWriteZbFile(file, CCTool);
+    removeFileFromFS(zigbee_firmware_path);
 
     ledControl.modeLED.mode = LED_OFF;
     vars.zbFlashing = false;
 
-    DEBUG_PRINTLN(url);
-
-    // Example URL:
-    // https://raw.githubusercontent.com/xyzroe/XZG/zb_fws/ti/router/zr_genericapp_LP_CC1352P7_4_tirtos7_ticlang_20231201.bin?b=115200
-    char* binIndex = strstr(url, "bin");
-    int versionNumber = (int)strtol((binIndex - 9), NULL, 10);
-    systemCfg.zigBeeFwVersion = versionNumber;
-    saveSystemConfig(systemCfg);
-    DEBUG_PRINT("Saving Version number to systemconfig: ");
-    DEBUG_PRINTLN(versionNumber);
-
+    if (update_successful)
+    {
+        // Example URL:
+        // https://raw.githubusercontent.com/xyzroe/XZG/zb_fws/ti/router/zr_genericapp_LP_CC1352P7_4_tirtos7_ticlang_20231201.bin?b=115200
+        const char *binIndex = strstr(url, ".bin");
+        if (binIndex != nullptr && binIndex - url >= 8)
+        {
+            systemCfg.zigBeeFwVersion = (int)strtol(binIndex - 8, NULL, 10);
+            saveSystemConfig(systemCfg);
+        }
+    }
     return update_successful;
 }
 
 const char* downloadFirmwareFromGithub(const char *url) {
     sendEventSafe(tagZB_FW_info, String("startDownload"));
+    const char* zigbee_firmware_path = "/zigbee/firmware.bin";
 
     HTTPClient http;
     WiFiClientSecure secure_client;
     secure_client.setInsecure();
     http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-    
-    const char* zigbee_firmware_path = "/zigbee/firmware.bin";
-    DEBUG_PRINTLN("[HTTP] begin...");
     http.begin(secure_client, url);
-
     http.addHeader("Content-Type", "application/octet-stream");
-    http.addHeader("Connection", "close");    
+    http.addHeader("Connection", "close");
 
-    int http_response_code = http.GET();
-    DEBUG_PRINT("[HTTP] GET code: ");
-    DEBUG_PRINTLN(http_response_code);
-    if(http_response_code == HTTP_CODE_OK) {
-        int http_remaining_file_length = http.getSize();
-        int http_total_file_length = http_remaining_file_length;
-        DEBUG_PRINT("[HTTP] GET file length: ");
-        DEBUG_PRINTLN(http_remaining_file_length);
+    int code = http.GET();
+    if (code != HTTP_CODE_OK)
+    {
+        zbFlashError("dl", code > 0 ? "HTTP " + String(code) : http.errorToString(code));
+        http.end();
+        return nullptr;
+    }
 
-        uint8_t http_read_buffer[128] = {0};
+    int total = http.getSize(); // -1 if the server sends no Content-Length
+    if (total > 0 && !hasEnoughLittleFsSpaceLeft(total))
+    {
+        zbFlashError("fs", "not enough space for " + String(total) + " bytes");
+        http.end();
+        return nullptr;
+    }
 
-        WiFiClient* http_read_stream = http.getStreamPtr();
+    LittleFS.mkdir("/zigbee");
+    File f = LittleFS.open(zigbee_firmware_path, "w");
+    if (!f)
+    {
+        zbFlashError("fs", "cannot create file");
+        http.end();
+        return nullptr;
+    }
 
-        DEBUG_PRINTLN("[LITTLEFS] check filesystem, create and open Firmware file");
-        if(!hasEnoughLittleFsSpaceLeft(http_total_file_length)) {
-            DEBUG_PRINTLN("[LITTLEFS] ERROR: not enough space in FS, returning nullptr");
-            return nullptr;
-        }
-
-        LittleFS.mkdir("/zigbee");
-        LittleFS.open(zigbee_firmware_path, "w");
-        DEBUG_PRINTLN("[LITTLEFS] file creation and checkout completed successfully");
-
-        File zigbee_firmware_file = LittleFS.open(zigbee_firmware_path, FILE_APPEND);
-        if(!zigbee_firmware_file) {
-            DEBUG_PRINTLN("[LITTLEFS] ERROR opening firmware file");
-            return nullptr;
-        }
-
-        DEBUG_PRINTLN("[HTTP] Start download...");
-        float previousPercent = 0;
-        // download remaining file length OR continue chunked download (len = -1)
-        while(http.connected() && (http_remaining_file_length > 0 || http_remaining_file_length == -1)) {
-            size_t download_available_size = http_read_stream->available();
-
-            if(download_available_size > 0) {
-                int http_payload_size = http_read_stream->readBytes(
-                    http_read_buffer, 
-                    ((download_available_size > sizeof(http_read_buffer)) ? sizeof(http_read_buffer) : download_available_size)
-                );
-
-                //write payload to littleFS
-                if(!zigbee_firmware_file.write(http_read_buffer, http_payload_size)){
-                    DEBUG_PRINTLN("[LITTLEFS] ERROR appending data to firmware file");
-                    return nullptr;
-                }
-
-                if(http_remaining_file_length > 0)
-                    http_remaining_file_length -= http_payload_size;
+    WiFiClient *stream = http.getStreamPtr();
+    uint8_t buf[128];
+    int received = 0;
+    float previousPercent = 0;
+    unsigned long lastData = millis();
+    String error;
+    while ((total < 0 || received < total) && (http.connected() || stream->available()))
+    {
+        size_t avail = stream->available();
+        if (avail == 0)
+        {
+            if (millis() - lastData > 15000)
+            {
+                error = "no data for 15 s";
+                break;
             }
-
-            float percent = ((float)http_total_file_length - http_remaining_file_length) / http_total_file_length * 100.0f;  
-            previousPercent = sendPercentageToFrontend(percent, previousPercent, tagZB_FW_DW_prgs);
-
-            delay(1); // yield to other applications
+            delay(1);
+            continue;
         }
-        zigbee_firmware_file.close();
-        DEBUG_PRINTLN("[HTTP] Finished download");
+        int n = stream->readBytes(buf, avail > sizeof(buf) ? sizeof(buf) : avail);
+        if (f.write(buf, n) != (size_t)n)
+        {
+            error = "write to file system failed";
+            break;
+        }
+        received += n;
+        lastData = millis();
+        if (total > 0)
+            previousPercent = sendPercentageToFrontend((float)received / total * 100.0f, previousPercent, tagZB_FW_DW_prgs);
+        delay(1); // yield to other applications
     }
-    else {
-        DEBUG_PRINT("[HTTP] GET failed, error: ");
-        DEBUG_PRINTLN(http.errorToString(http_response_code).c_str());
-    }
+    f.close();
     http.end();
+
+    if (error.isEmpty() && total > 0 && received != total)
+        error = "incomplete, " + String(received) + " of " + String(total) + " bytes";
+    if (!error.isEmpty())
+    {
+        zbFlashError(error.startsWith("write") ? "fs" : "dl", error);
+        removeFileFromFS(zigbee_firmware_path);
+        return nullptr;
+    }
     return zigbee_firmware_path;
 }
 
 bool eraseWriteZbFile(const char *filePath, CCTools &CCTool)
 {
-    sendEventSafe(tagZB_FW_info, String("startFlash"));
-    
     File file = LittleFS.open(filePath, "r");
     if (!file)
     {
-        char buffer[100];
-        snprintf(buffer, sizeof(buffer), "Failed to open file: %s\n", filePath);
-        printLogMsg(buffer);
+        zbFlashError("fs", String("cannot open ") + filePath);
+        return false;
+    }
+    int totalSize = file.size();
+    if (totalSize == 0 || totalSize % 4 != 0 || (CCTool.chip.flashSize > 0 && totalSize > (int)CCTool.chip.flashSize))
+    {
+        file.close();
+        zbFlashError("fs", "invalid image size " + String(totalSize));
         return false;
     }
 
-    CCTool.eraseFlash();
+    sendEventSafe(tagZB_FW_info, String("startFlash"));
+    if (!CCTool.eraseFlash())
+    {
+        file.close();
+        zbFlashError("er", "bootloader did not confirm the erase");
+        CCTool.restart();
+        return false;
+    }
     printLogMsg("Erase completed!");
-    DEBUG_PRINTLN("[FLASH] Erase completed!");
-
-    int totalSize = file.size();
 
     if (!CCTool.beginFlash(BEGIN_ZB_ADDR, totalSize))
     {
         file.close();
+        zbFlashError("wr", "bootloader rejected the download command");
+        CCTool.restart();
         return false;
     }
 
     byte buffer[CCTool.TRANSFER_SIZE];
     int loadedSize = 0;
-
-    DEBUG_PRINTLN("[FLASH] Begin flash process...");
+    uint32_t fileCrc = 0;
     float previousPercent = 0;
     while (file.available() && loadedSize < totalSize)
     {
-        size_t size = file.available();
-        int c = file.readBytes(reinterpret_cast<char *>(buffer), std::min(size, sizeof(buffer)));
-        CCTool.processFlash(buffer, c);
+        int c = file.readBytes(reinterpret_cast<char *>(buffer), std::min((size_t)file.available(), sizeof(buffer)));
+        if (!CCTool.processFlash(buffer, c))
+        {
+            file.close();
+            zbFlashError("wr", "write failed at 0x" + String(BEGIN_ZB_ADDR + loadedSize, HEX));
+            CCTool.restart();
+            return false;
+        }
+        fileCrc = esp_rom_crc32_le(fileCrc, buffer, c);
         loadedSize += c;
-        float percent = static_cast<float>(loadedSize) / totalSize * 100.0f;
-        previousPercent = sendPercentageToFrontend(percent, previousPercent, tagZB_FW_prgs);
+        previousPercent = sendPercentageToFrontend((float)loadedSize / totalSize * 100.0f, previousPercent, tagZB_FW_prgs);
         delay(1); // Yield to allow other processes
     }
-    
-    DEBUG_PRINTLN("[FLASH] Completed!");
     file.close();
 
-    sendEventSafe(tagZB_FW_info, String("finishFlash"));
+    // Read the flash back as CRC32 from the ROM bootloader and compare with the file
+    uint32_t chipCrc = 0;
+    if (!CCTool.flashCrc32(BEGIN_ZB_ADDR, totalSize, chipCrc) || chipCrc != fileCrc)
+    {
+        zbFlashError("vf", "CRC chip 0x" + String(chipCrc, HEX) + ", file 0x" + String(fileCrc, HEX));
+        CCTool.restart();
+        return false;
+    }
+    printLogMsg("[ZB] Flash verified, CRC 0x" + String(chipCrc, HEX) + ", free heap " + String(ESP.getFreeHeap()));
 
+    sendEventSafe(tagZB_FW_info, String("finishFlash"));
     CCTool.restart();
     return true;
 }

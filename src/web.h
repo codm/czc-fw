@@ -35,7 +35,6 @@ void sendEvent(const char *event, const String data);
 void progressFunc(unsigned int progress, unsigned int total);
 
 void getEspUpdate(String esp_fw_url);
-void runEspUpdateFirmware(uint8_t *data, size_t len);
 String fetchLatestEspFw();
 String fetchLatestZbFw();
 String extractVersionFromURL(String url);

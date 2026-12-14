@@ -1218,14 +1218,26 @@ function closeModal() {
 	$("#modal").modal("hide");
 }
 
-function restartWait() {
+function restartWait(params) {
+	espRestarting = true;
 	setTimeout(function () {
-		modalConstructor("restartWait");
+		modalConstructor("restartWait", params);
 	}, 1000);
 }
 
+let espRestarting = false;
+let espExpectedVer = null; // version an ESP update should come back with, if known
+
+// "code|detail" from the firmware -> translated text plus the detail
+function fwErrorText(prefix, data) {
+	const i = data.indexOf("|");
+	const code = i < 0 ? data : data.slice(0, i), detail = i < 0 ? "" : data.slice(i + 1);
+	const key = prefix + code;
+	return (i18next.exists(key) ? i18next.t(key) : code) + (detail ? " (" + detail + ")" : "");
+}
+
 function extractVersionFromReleaseTag(url) {
-	const regex = /\/releases\/download\/([\d.]+)\//;
+	const regex = /\/releases\/download\/V?([\d.]+)\//;
 	const match = url.match(regex);
 	if (match) {
 		return match[1];
@@ -1237,9 +1249,9 @@ function extractVersionFromReleaseTag(url) {
 function espFlashGitWait(params) {
 	setTimeout(function () {
 		if (typeof params !== 'undefined' && params !== null && typeof params.link !== 'undefined') {
-			let version = extractVersionFromReleaseTag(params.link);
+			espExpectedVer = params.ver || extractVersionFromReleaseTag(params.link);
 			$.get(apiLink + api.actions.API_CMD + "&cmd=" + api.commands.CMD_ESP_UPD_URL + "&url=" + params.link, function (data) { });
-			$('#bar').html(i18next.t('md.esp.fu.vgds', { ver: version }));
+			$('#bar').html(i18next.t('md.esp.fu.vgds', { ver: espExpectedVer }));
 		}
 		else {
 			$.get(apiLink + api.actions.API_CMD + "&cmd=" + api.commands.CMD_ESP_UPD_URL, function (data) { });
@@ -1257,7 +1269,7 @@ function connectEvents() {
 		return;
 	}
 
-	if (retryCount >= maxRetries) {
+	if (retryCount >= maxRetries && !espRestarting) {
 		alert(i18next.t('c.cerp'));
 		return;
 	}
@@ -1273,7 +1285,7 @@ function connectEvents() {
 			setTimeout(function () {
 				sourceEvents.close();
 				connectEvents();//callback);
-			}, 100);
+			}, retryCount < 10 ? 100 : 1000);
 		}
 	}, false);
 
@@ -1356,11 +1368,9 @@ function connectEvents() {
 	}, false);
 
 	sourceEvents.addEventListener('zb.fe', function (e) {
-		const data = e.data.replaceAll("`", "<br>");
 		$(modalBtns).html("");
-		$("#zbFlshPgsTxt").html(data);
 		$(".progress").addClass(classHide);
-		$(modalBody).html(e.data).css("color", "red");
+		$(modalBody).text(fwErrorText('md.zg.fu.e.', e.data)).css("color", "red");
 		modalAddClose();
 	}, false);
 
@@ -1369,15 +1379,20 @@ function connectEvents() {
 		$('#prg').css('width', e.data + '%');
 		$('#bar').html(i18next.t('md.esp.fu.prgs', { per: e.data }));
 		$("#prg").removeClass("progress-bar-animated");
+	}, false);
 
-		if (Math.round(e.data) > 99) {
-			setTimeout(function () {
-				$('#bar').html(i18next.t('md.esp.fu.ucr')).css("color", "green");
-				setTimeout(function () {
-					restartWait();
-				}, 1000);
-			}, 500);
+	sourceEvents.addEventListener('esp.fi', function (e) {
+		if (e.data == "restart") {
+			$('#bar').html(i18next.t('md.esp.fu.ucr')).css("color", "green");
+			restartWait({ ver: espExpectedVer });
 		}
+	}, false);
+
+	sourceEvents.addEventListener('esp.fe', function (e) {
+		$(modalBtns).html("");
+		$(".progress").addClass(classHide);
+		$('#bar').text(fwErrorText('md.esp.fu.e.', e.data)).css("color", "red");
+		modalAddClose();
 	}, false);
 }
 
@@ -1718,6 +1733,7 @@ function modalConstructor(type, params) {
 							style: "width: 100%; background-color: var(--link-color);"
 						})
 					}).appendTo(modalBody);
+					espExpectedVer = action == 2 ? params.ver : null;
 					if (action == 1) {
 						$.ajax({
 							url: "/update",
@@ -1860,8 +1876,10 @@ function modalConstructor(type, params) {
 			modalAddClose();
 			break;
 		case "restartWait":
+			espRestarting = true; // the SSE stream drops during the restart, that is expected
 			$(headerText).text(i18next.t('md.esp.rst.tt'));
-			$(modalBody).html(i18next.t('md.esp.rst.msg'));
+			const expected = params && params.ver ? String(params.ver).replace(/^V/, "") : null;
+			$(modalBody).html(expected ? i18next.t('md.esp.rst.wv', { ver: expected }) : i18next.t('md.esp.rst.msg'));
 			$('<div>', {
 				"role": "status",
 				"class": "spinner-border spinner-color",
@@ -1869,33 +1887,41 @@ function modalConstructor(type, params) {
 					"class": classHide
 				})
 			}).appendTo(modalBtns);
+			const waitStart = Date.now();
+			let wentDown = false;
+			const finish = function (ok, text) {
+				clearInterval(waitTmr);
+				espRestarting = false;
+				if (ok) {
+					closeModal();
+					window.location = "/";
+					return;
+				}
+				$(modalBtns).html("");
+				$(modalBody).text(text).css("color", "red");
+				modalAddClose();
+			};
 			var waitTmr = setInterval(function () {
+				if (Date.now() - waitStart > 180000) {
+					finish(false, i18next.t('md.esp.rst.nrps'));
+					return;
+				}
 				$.ajax({
-					url: "/",
+					url: apiLink + api.actions.API_GET_PARAM + "&param=espVer",
 					method: "GET",
 					cache: false,
-					timeout: 2000,
-					success: function () {
-						clearInterval(waitTmr);
-						clearTimeout(timeoutTmr);
-						closeModal();
-						window.location = "/";
+					timeout: 3000,
+					success: function (ver) {
+						const running = String(ver).replace(/^V/, "");
+						if (expected && running === expected) finish(true);
+						else if (expected && wentDown) finish(false, i18next.t('md.esp.rst.nap', { ver: running }));
+						else if (!expected && (wentDown || Date.now() - waitStart > 10000)) finish(true);
+					},
+					error: function () {
+						wentDown = true;
 					}
 				});
 			}, 3000);
-			var timeoutTmr = setTimeout(function () {
-				clearInterval(waitTmr);
-				$(modalBtns).html("");
-				$(modalBody).text(i18next.t('md.esp.rst.nrps')).css("color", "red");
-				$('<button>', {
-					type: "button",
-					"class": "btn btn-warning",
-					text: i18next.t('c.cl'),
-					click: function () {
-						closeModal();
-					}
-				}).appendTo(modalBtns);
-			}, 60000);
 			break;
 		case "saveOk":
 			$.get(apiLink + api.actions.API_GET_PARAM + "&param=wifiEnable", function (wifiEnable) {

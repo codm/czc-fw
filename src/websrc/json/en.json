@@ -400,7 +400,9 @@
       "rst": {
         "tt": "RESTART DEVICE",
         "msg": "Waiting for reboot. Will close automatically.",
-        "nrps": "No response; check if IP or USB mode changed."
+        "nrps": "No response; check if IP or USB mode changed.",
+        "wv": "Waiting for the restart with version {{ver}} …",
+        "nap": "The update was not applied, the CZC still reports {{ver}}."
       },
       "fr": {
         "tt": "FACTORY RESET WARNING",
@@ -426,7 +428,11 @@
         "bo": "older",
         "au": "Update",
         "ri": "Reinstall",
-        "dg": "Downgrade"
+        "dg": "Downgrade",
+        "e": {
+          "dl": "Download failed. The current firmware stays active.",
+          "up": "Installation failed. The current firmware stays active."
+        }
       },
       "ws": {
         "tt": "Wi-Fi network connection",
@@ -473,7 +479,14 @@
         "nv": "New version: {{ver}}",
         "st": "Zigbee firmware - download is starting...",
         "stf": "ZigBee firmware - flash is starting...",
-        "er": "Erase finished"
+        "er": "Erase finished",
+        "e": {
+          "dl": "Downloading the firmware failed. The radio chip was not changed.",
+          "fs": "The firmware file could not be stored or read. The radio chip was not changed.",
+          "er": "Erasing the radio chip failed. Please install the firmware again.",
+          "wr": "Writing failed. The radio chip has no valid firmware now, please install it again.",
+          "vf": "The check after writing failed. Please install the firmware again."
+        }
       }
     }
   },

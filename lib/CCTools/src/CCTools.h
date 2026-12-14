@@ -564,6 +564,7 @@ protected:
     bool _eraseFlash();
     bool _cmdDownload(uint32_t address, unsigned long size);
     bool _cmdSendData(byte *data, unsigned int dataSize);
+    bool _cmdCrc32(uint32_t address, unsigned long size, uint32_t &crc);
     bool _ping();
     byte *_receivePacket();
     void _encodeAddr(unsigned long addr, byte encodedAddr[4]);
@@ -613,6 +614,7 @@ public:
     bool eraseFlash();
     bool beginFlash(uint32_t startAddr, int totalSize);
     bool processFlash(byte *data, int size);
+    bool flashCrc32(uint32_t startAddr, unsigned long size, uint32_t &crc);
     bool checkFirmwareVersion();
     bool ledToggle();
     bool nvram_reset(void (*logFunction)(const String&));

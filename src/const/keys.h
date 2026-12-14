@@ -114,5 +114,7 @@ extern const char *tagZB_FW_prgs;
 extern const char *tagZB_FW_DW_prgs;
 extern const char *tagZB_NV_prgs;
 extern const char *tagESP_FW_prgs;
+extern const char *tagESP_FW_info;
+extern const char *tagESP_FW_err;
 
 #endif // XZG_KEYS_H

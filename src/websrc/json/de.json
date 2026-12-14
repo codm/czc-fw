@@ -62,12 +62,18 @@
         "bo": "älter",
         "au": "Aktualisieren",
         "ri": "Neu installieren",
-        "dg": "Zurückstufen"
+        "dg": "Zurückstufen",
+        "e": {
+          "dl": "Download fehlgeschlagen. Die bisherige Firmware bleibt aktiv.",
+          "up": "Installation fehlgeschlagen. Die bisherige Firmware bleibt aktiv."
+        }
       },
       "rst": {
         "msg": "Warten auf Neustart. \nWird automatisch geschlossen.",
         "nrps": "Keine Antwort; \nÜberprüfen Sie, ob sich der IP- oder USB-Modus geändert hat.",
-        "tt": "GERÄT NEUSTARTEN"
+        "tt": "GERÄT NEUSTARTEN",
+        "wv": "Warte auf Neustart mit Version {{ver}} …",
+        "nap": "Das Update wurde nicht übernommen, der CZC meldet weiterhin {{ver}}."
       },
       "ws": {
         "btn": "Gehe zu",
@@ -117,7 +123,14 @@
         "nv": "Neue Version: {{ver}}",
         "st": "Zigbee Firmware - Download startet...",
         "stf": "ZigBee Firmware - Flash startet...",
-        "er": "Löschen beendet"
+        "er": "Löschen beendet",
+        "e": {
+          "dl": "Download der Firmware fehlgeschlagen. Der Funkchip wurde nicht verändert.",
+          "fs": "Die Firmware-Datei konnte nicht gespeichert oder gelesen werden. Der Funkchip wurde nicht verändert.",
+          "er": "Löschen des Funkchips fehlgeschlagen. Bitte die Firmware erneut installieren.",
+          "wr": "Schreiben fehlgeschlagen. Der Funkchip hat jetzt keine gültige Firmware, bitte erneut installieren.",
+          "vf": "Die Prüfung nach dem Schreiben ist fehlgeschlagen. Bitte die Firmware erneut installieren."
+        }
       }
     }
   },

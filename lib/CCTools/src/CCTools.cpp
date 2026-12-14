@@ -166,36 +166,21 @@ byte *CommandInterface::_cmdGetStatus()
 
 bool CommandInterface::_checkLastCmd()
 {
-
+    // called after every command, also once per 248-byte packet while flashing:
+    // the status buffer must be freed or the heap is gone after one flash
     byte *stat = _cmdGetStatus();
     if (stat == nullptr)
     {
         DEBUG_PRINTLN("No response from target on status request.");
         DEBUG_PRINTLN("(Did you disable the bootloader?)");
-        return 0;
+        return false;
     }
-    else
-    {
-        if (stat[0] == COMMAND_RET_SUCCESS)
-        {
-            // DEBUG_PRINTLN("Command Successful");
-            return 1;
-        }
-        else
-        {
-            const char *stat_str = _getStatusString(stat[0]);
-            if (stat_str == "Unknown")
-            {
-                DEBUG_PRINTLN("Warning: unrecognized status returned 0x" + String(stat[0]));
-            }
-            else
-            {
-                DEBUG_PRINTLN("Target returned: 0x" + String(stat[0]) + " " + String(stat_str));
-            }
-            return 0;
-        }
-    }
-    return 0;
+    byte status = stat[0];
+    delete[] stat;
+    if (status == COMMAND_RET_SUCCESS)
+        return true;
+    DEBUG_PRINTLN("Target returned: 0x" + String(status) + " " + String(_getStatusString(status)));
+    return false;
 }
 
 void CommandInterface::_sendAck()
@@ -268,7 +253,7 @@ bool CommandInterface::_cmdDownload(uint32_t address, unsigned long size)
     // DEBUG_PRINTLN("*** Mem Read (0x2A)");
     if (_wait_for_ack())
     {
-        byte *data = _receivePacket();
+        delete[] _receivePacket();
         if (_checkLastCmd())
         {
             return true;
@@ -321,6 +306,37 @@ bool CommandInterface::_cmdSendData(byte *data, unsigned int dataSize)
         }
     }
     return false;
+}
+
+bool CommandInterface::_cmdCrc32(uint32_t address, unsigned long size, uint32_t &crc)
+{
+    const uint32_t cmd = 0x27;
+    const uint32_t lng = 15; // len, chk, cmd, addr(4), size(4), read repeat count(4)
+
+    byte addrBytes[4];
+    _encodeAddr(address, addrBytes);
+    byte sizeBytes[4];
+    _encodeAddr(size, sizeBytes);
+
+    _stream.write(lng);
+    _stream.write(_calcChecks(cmd, address, size)); // read repeat count is 0, adds nothing
+    _stream.write(cmd);
+    _stream.write(addrBytes, 4);
+    _stream.write(sizeBytes, 4);
+    for (int i = 0; i < 4; i++)
+        _stream.write((uint8_t)0);
+
+    if (!_wait_for_ack(2))
+        return false;
+    unsigned long t0 = millis(); // the CC computes the CRC after the ACK, before the data packet
+    while (!_stream.available() && millis() - t0 < 5000)
+        delay(1);
+    byte *data = _receivePacket();
+    if (data == nullptr)
+        return false;
+    crc = ((uint32_t)data[0] << 24) | ((uint32_t)data[1] << 16) | ((uint32_t)data[2] << 8) | data[3];
+    delete[] data;
+    return _checkLastCmd();
 }
 
 bool CommandInterface::_ping()
@@ -849,6 +865,11 @@ bool CCTools::beginFlash(uint32_t startAddr, int totalSize)
 {
     this->currentAddr = startAddr;
     return _cmdDownload(startAddr, totalSize);
+}
+
+bool CCTools::flashCrc32(uint32_t startAddr, unsigned long size, uint32_t &crc)
+{
+    return _cmdCrc32(startAddr, size, crc);
 }
 
 bool CCTools::processFlash(byte *data, int size)
