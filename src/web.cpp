@@ -262,7 +262,7 @@ void initWebServer()
     /* ----- OTA | START -----*/
 
     serverWeb.on("/update", HTTP_POST, handleUpdateRequest, handleEspUpdateUpload);
-    // serverWeb.on("/updateZB", HTTP_POST, handleUpdateRequest, handleZbUpdateUpload);
+    serverWeb.on("/updateZB", HTTP_POST, handleZbUpdateRequest, handleZbUpdateUpload);
 
     /* ----- OTA | END -----*/
 
@@ -363,6 +363,75 @@ void handleUpdateRequest()
         serverWeb.send(HTTP_CODE_INTERNAL_SERVER_ERROR, contTypeText, Update.errorString());
     else
         serverWeb.send(HTTP_CODE_OK, contTypeText, "Upload OK. Try to flash...");
+}
+
+static ZbImageWriter zbUpload;
+static String zbUploadErr, zbUploadName;
+static const char *zbUploadPath = "/zigbee/firmware.bin";
+
+// Receives a CC image (.bin or Intel .hex) for the radio chip
+void handleZbUpdateUpload()
+{
+    if (!is_authenticated())
+        return;
+    HTTPUpload &upload = serverWeb.upload();
+    if (upload.status == UPLOAD_FILE_START)
+    {
+        zbUploadErr = "";
+        zbUploadName = upload.filename;
+        String lower = upload.filename;
+        lower.toLowerCase();
+        bool isHex = lower.endsWith(".hex");
+        if (!isHex && !lower.endsWith(".bin"))
+            zbUploadErr = "only .bin or .hex files";
+        else if (vars.zbFlashing)
+            zbUploadErr = "another update is running";
+        else if (!zbUpload.begin(zbUploadPath, isHex))
+            zbUploadErr = zbUpload.error();
+        else
+            vars.zbFlashing = true;
+        printLogMsg("[ZB] Upload " + upload.filename + (zbUploadErr.isEmpty() ? "" : " refused: " + zbUploadErr));
+    }
+    else if (upload.status == UPLOAD_FILE_WRITE)
+    {
+        if (zbUploadErr.isEmpty() && !zbUpload.write(upload.buf, upload.currentSize))
+            zbUploadErr = zbUpload.error();
+    }
+    else if (upload.status == UPLOAD_FILE_END)
+    {
+        if (zbUploadErr.isEmpty() && !zbUpload.end())
+            zbUploadErr = zbUpload.error();
+    }
+    else if (upload.status == UPLOAD_FILE_ABORTED)
+    {
+        zbUpload.abort("upload aborted");
+        zbUploadErr = "upload aborted";
+    }
+}
+
+// After the upload: flash the file, then the same mode switch as the update from a URL
+void handleZbUpdateRequest()
+{
+    if (!is_authenticated())
+        return;
+    serverWeb.sendHeader("Connection", "close");
+    if (!zbUploadErr.isEmpty())
+    {
+        if (zbUploadErr != "another update is running")
+        {
+            zbUpload.abort(zbUploadErr);
+            removeFileFromFS(zbUploadPath);
+            vars.zbFlashing = false;
+        }
+        bool fsError = zbUploadErr.startsWith("write to file") || zbUploadErr.startsWith("cannot create");
+        zbFlashError(zbUploadErr == "upload aborted" ? "dl" : fsError ? "fs" : "fi", zbUploadErr);
+        serverWeb.send(HTTP_CODE_BAD_REQUEST, contTypeText, zbUploadErr);
+        return;
+    }
+    serverWeb.send(HTTP_CODE_OK, contTypeText, "Upload OK, flashing");
+    // file errors were caught during the upload; a failure here happens after the erase
+    if (flashZigbeeFile(zbUploadPath, zbUploadName.c_str(), CCTool))
+        changeZbMode(serverWeb.arg(argFwMode));
 }
 
 void handleEspUpdateUpload()
@@ -1631,7 +1700,7 @@ static inline void getRootMode(DynamicJsonDocument &doc){
 static inline void getRootUptime(DynamicJsonDocument &doc)
 {
     doc["uptime"] = millis(); // readableTime;
-    doc["resetReason"] = resetReasonText();
+    doc["resetCode"] = resetReasonCode();
 }
 
 static inline void getRootCpuTemp(DynamicJsonDocument &doc)

@@ -145,37 +145,196 @@ void zbEraseNV(void *pvParameters)
 
 // Reports a failed CC update to the log and the web UI. code: dl (download), fs (file
 // system), er (erase), wr (write), vf (verify); the UI translates it, detail stays as is.
-static void zbFlashError(const char *code, const String &detail)
+void zbFlashError(const char *code, const String &detail)
 {
     printLogMsg(String("[ZB] Update failed (") + code + "): " + detail);
     sendEventSafe(tagZB_FW_err, String(code) + "|" + detail);
 }
 
-bool flashZigbeefromURL(const char *url, const char *zigbee_firmware_path, CCTools &CCTool) {
+// Flashes an image file that is already in LittleFS and removes it. name is the URL or the
+// uploaded file name; the version is taken from it, e.g. ..._20250321.bin
+bool flashZigbeeFile(const char *path, const char *name, CCTools &CCTool)
+{
     ledControl.modeLED.mode = LED_BLINK_3Hz;
     vars.zbFlashing = true;
-
-    // Remove first if the previous firmware download had an error and the file was not deleted
-    removeFileFromFS(zigbee_firmware_path);
-    const char *file = downloadFirmwareFromGithub(url);
-    bool update_successful = file != nullptr && eraseWriteZbFile(file, CCTool);
-    removeFileFromFS(zigbee_firmware_path);
-
+    bool ok = eraseWriteZbFile(path, CCTool);
+    removeFileFromFS(path);
     ledControl.modeLED.mode = LED_OFF;
     vars.zbFlashing = false;
 
-    if (update_successful)
+    const char *ext = strstr(name, ".bin");
+    if (ext == nullptr)
+        ext = strstr(name, ".hex");
+    if (ok && ext != nullptr && ext - name >= 8)
     {
-        // Example URL:
-        // https://raw.githubusercontent.com/xyzroe/XZG/zb_fws/ti/router/zr_genericapp_LP_CC1352P7_4_tirtos7_ticlang_20231201.bin?b=115200
-        const char *binIndex = strstr(url, ".bin");
-        if (binIndex != nullptr && binIndex - url >= 8)
-        {
-            systemCfg.zigBeeFwVersion = (int)strtol(binIndex - 8, NULL, 10);
-            saveSystemConfig(systemCfg);
-        }
+        systemCfg.zigBeeFwVersion = (int)strtol(ext - 8, NULL, 10);
+        saveSystemConfig(systemCfg);
     }
-    return update_successful;
+    return ok;
+}
+
+bool flashZigbeefromURL(const char *url, const char *zigbee_firmware_path, CCTools &CCTool) {
+    ledControl.modeLED.mode = LED_BLINK_3Hz;
+    vars.zbFlashing = true;
+    // Remove first if the previous firmware download had an error and the file was not deleted
+    removeFileFromFS(zigbee_firmware_path);
+    const char *file = downloadFirmwareFromGithub(url);
+    if (file == nullptr)
+    {
+        ledControl.modeLED.mode = LED_OFF;
+        vars.zbFlashing = false;
+        return false;
+    }
+    return flashZigbeeFile(file, url, CCTool);
+}
+
+static int hexNibble(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
+bool ZbImageWriter::begin(const char *path, bool isHex)
+{
+    hex = isHex;
+    line = "";
+    base = written = 0;
+    eof = false;
+    err = "";
+    removeFileFromFS(path);
+    LittleFS.mkdir("/zigbee");
+    f = LittleFS.open(path, "w");
+    if (!f)
+        err = "cannot create file";
+    return err.isEmpty();
+}
+
+bool ZbImageWriter::put(const uint8_t *data, size_t len)
+{
+    if (f.write(data, len) != len)
+    {
+        err = "write to file system failed";
+        return false;
+    }
+    written += len;
+    return true;
+}
+
+// One Intel HEX record. Gaps are filled with 0x00 like the zb_fws images, because the
+// flasher skips all-0xFF packets without moving the bootloader's write address.
+bool ZbImageWriter::record()
+{
+    line.trim();
+    if (line.isEmpty())
+        return true;
+    int n = line.length();
+    if (line[0] != ':' || n < 11 || n % 2 == 0)
+        return false;
+    uint8_t rec[262];
+    int cnt = (n - 1) / 2;
+    if (cnt > (int)sizeof(rec))
+        return false;
+    uint8_t sum = 0;
+    for (int i = 0; i < cnt; i++)
+    {
+        int hi = hexNibble(line[1 + 2 * i]), lo = hexNibble(line[2 + 2 * i]);
+        if (hi < 0 || lo < 0)
+            return false;
+        rec[i] = hi << 4 | lo;
+        sum += rec[i];
+    }
+    uint8_t len = rec[0];
+    if (sum != 0 || cnt != len + 5)
+        return false;
+    uint32_t addr = base + (rec[1] << 8 | rec[2]);
+    switch (rec[3])
+    {
+    case 0: // data
+    {
+        if (addr < written || addr + len > 1024 * 1024)
+        {
+            err = "hex records not ascending or beyond 1 MB";
+            return false;
+        }
+        static const uint8_t zeros[64] = {0};
+        while (written < addr)
+            if (!put(zeros, std::min((uint32_t)sizeof(zeros), addr - written)))
+                return false;
+        return put(rec + 4, len);
+    }
+    case 1: // end of file
+        eof = true;
+        return true;
+    case 2: // extended segment address
+        base = (uint32_t)(rec[4] << 8 | rec[5]) << 4;
+        return true;
+    case 4: // extended linear address
+        base = (uint32_t)(rec[4] << 8 | rec[5]) << 16;
+        return true;
+    default: // 3, 5: start address, not needed
+        return true;
+    }
+}
+
+bool ZbImageWriter::write(const uint8_t *buf, size_t len)
+{
+    if (!err.isEmpty())
+        return false;
+    if (!hex)
+        return put(buf, len);
+    for (size_t i = 0; i < len; i++)
+    {
+        char c = buf[i];
+        if (c != '\n')
+        {
+            if (line.length() > 600)
+            {
+                err = "hex line too long";
+                return false;
+            }
+            line += c;
+            continue;
+        }
+        if (eof)
+            continue; // ignore anything after the end record
+        if (!record())
+        {
+            if (err.isEmpty())
+                err = "invalid hex record after byte 0x" + String(written, HEX);
+            return false;
+        }
+        line = "";
+    }
+    return true;
+}
+
+bool ZbImageWriter::end()
+{
+    if (err.isEmpty() && hex && !eof)
+    {
+        if (!line.isEmpty() && !record()) // last line without newline
+            err = "invalid hex record at the end";
+        else if (!eof)
+            err = "hex file has no end record";
+    }
+    static const uint8_t pad[3] = {0xFF, 0xFF, 0xFF};
+    if (err.isEmpty() && written % 4)
+        put(pad, 4 - written % 4); // the bootloader writes whole words
+    if (f)
+        f.close();
+    if (err.isEmpty() && written == 0)
+        err = "empty file";
+    return err.isEmpty();
+}
+
+void ZbImageWriter::abort(const String &why)
+{
+    if (err.isEmpty())
+        err = why;
+    if (f)
+        f.close();
 }
 
 const char* downloadFirmwareFromGithub(const char *url) {
@@ -272,7 +431,7 @@ bool eraseWriteZbFile(const char *filePath, CCTools &CCTool)
     if (totalSize == 0 || totalSize % 4 != 0 || (CCTool.chip.flashSize > 0 && totalSize > (int)CCTool.chip.flashSize))
     {
         file.close();
-        zbFlashError("fs", "invalid image size " + String(totalSize));
+        zbFlashError("fi", "invalid image size " + String(totalSize));
         return false;
     }
 

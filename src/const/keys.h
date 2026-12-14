@@ -108,7 +108,6 @@ extern const char *zbFwKey;
 extern const char *zbUpdAvailKey;
 extern const char *espUpdAvailKey;
 extern const char *tagZB_FW_info;
-extern const char *tagZB_FW_file;
 extern const char *tagZB_FW_err;
 extern const char *tagZB_FW_prgs;
 extern const char *tagZB_FW_DW_prgs;

@@ -201,32 +201,46 @@ float readTemperature(bool clear)
   }
 }
 
-// Why the ESP32 last started, for the web log and status page.
-const char *resetReasonText()
+// Why the ESP32 last started: short code for the web UI (translated there), text for the log.
+static void resetReason(const char **code, const char **text)
 {
   switch (esp_reset_reason())
   {
   case ESP_RST_POWERON:
-    return "power on";
+    *code = "pwr"; *text = "power on"; return;
   case ESP_RST_EXT:
-    return "reset pin";
+    *code = "pin"; *text = "reset pin"; return;
   case ESP_RST_SW:
-    return "restart by firmware (update, settings or button)";
+    *code = "sw"; *text = "restart by firmware (update, settings or button)"; return;
   case ESP_RST_PANIC:
-    return "crash (panic)";
+    *code = "panic"; *text = "crash (panic)"; return;
   case ESP_RST_INT_WDT:
   case ESP_RST_TASK_WDT:
   case ESP_RST_WDT:
-    return "watchdog (firmware hung)";
+    *code = "wdt"; *text = "watchdog (firmware hung)"; return;
   case ESP_RST_DEEPSLEEP:
-    return "wake from deep sleep";
+    *code = "sleep"; *text = "wake from deep sleep"; return;
   case ESP_RST_BROWNOUT:
-    return "brownout (supply voltage too low)";
+    *code = "bod"; *text = "brownout (supply voltage too low)"; return;
   case ESP_RST_SDIO:
-    return "SDIO";
+    *code = "sdio"; *text = "SDIO"; return;
   default:
-    return "unknown";
+    *code = "unk"; *text = "unknown"; return;
   }
+}
+
+const char *resetReasonText()
+{
+  const char *code, *text;
+  resetReason(&code, &text);
+  return text;
+}
+
+const char *resetReasonCode()
+{
+  const char *code, *text;
+  resetReason(&code, &text);
+  return code;
 }
 
 float getCPUtemp(bool clear)

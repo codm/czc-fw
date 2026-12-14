@@ -31,7 +31,19 @@
         "efss": "File system",
         "du": "Operating time",
         "lt": "Local time",
-        "et1": "1W Temperature"
+        "et1": "1W Temperature",
+        "lr": "Last restart",
+        "rr": {
+          "pwr": "power on",
+          "pin": "reset button or reset line",
+          "sw": "restart by the firmware (update, setting or button)",
+          "panic": "firmware crash",
+          "wdt": "watchdog (firmware hung)",
+          "sleep": "wake from deep sleep",
+          "bod": "supply voltage too low",
+          "sdio": "SDIO",
+          "unk": "unknown"
+        }
       },
       "te": "Ethernet",
       "tw": "WiFi",
@@ -288,11 +300,9 @@
       "fn": "Filename",
       "s": "Size",
       "egu": "CZC firmware",
-      "efu": "Install firmware file",
       "cf": "Choose file",
-      "zu": "Zigbee update (in develop)",
       "saf": "All versions and release notes",
-      "zgu": "Radio module",
+      "zgu": "Radio module firmware",
       "eznr": "Erase NVRAM",
       "ulcc": "Unlearn ZigBee Router",
       "zbc": "Choose radio firmware",
@@ -312,7 +322,10 @@
       },
       "fdsc": "For test builds or devices without internet access. Use the czc_fw_….ota.bin file.",
       "auto": "Automatic check: {{days}} at {{time}}, auto-install {{ai}}.",
-      "chg": "Change settings"
+      "chg": "Change settings",
+      "fil": "Install from file",
+      "zfd": "For test builds or your own firmware. Use a .bin or .hex file for this radio chip.",
+      "evl": "Event log"
     },
     "lo": {
       "pt": "Login - CZC",
@@ -474,19 +487,18 @@
     },
     "zg": {
       "fu": {
-        "f": "Going to flash: {{file}}",
         "fn": "The firmware was successfully installed!",
-        "nv": "New version: {{ver}}",
         "st": "Zigbee firmware - download is starting...",
         "stf": "ZigBee firmware - flash is starting...",
-        "er": "Erase finished",
         "e": {
           "dl": "Downloading the firmware failed. The radio chip was not changed.",
           "fs": "The firmware file could not be stored or read. The radio chip was not changed.",
           "er": "Erasing the radio chip failed. Please install the firmware again.",
           "wr": "Writing failed. The radio chip has no valid firmware now, please install it again.",
-          "vf": "The check after writing failed. Please install the firmware again."
-        }
+          "vf": "The check after writing failed. Please install the firmware again.",
+          "fi": "The file is not a valid firmware for the radio chip. The radio chip was not changed."
+        },
+        "up": "Uploading file: {{per}} %"
       }
     }
   },

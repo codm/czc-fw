@@ -171,6 +171,8 @@
                       data-i18n="p.to.czc"></button>
                     <button type="button" data-cmd="10" class="btn btn-outline-success cmd_btn"
                       data-i18n="p.to.czv"></button>
+                    <a href="/api?action=9&events=1" target="_blank" class="btn btn-outline-primary cmd_btn"
+                      data-i18n="p.to.evl"></a>
                     <button type="button" data-cmd="14" class="btn btn-outline-danger cmd_btn"
                       data-i18n="p.to.eznr"></button>
                   </div>
@@ -261,52 +263,15 @@
               </div>
               <div class="small text-muted text-center mt-3"><span id="updAutoInfo"></span>
                 <a href="/general" data-i18n="p.to.chg"></a></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="col-sm-12 col-md-6 mb-4">
-          <div class='card'>
-            <div class="card-header fw-bold">
-              <svg class="card_icon" fill="currentColor" viewBox="0 0 16 16">
-                <use xlink:href="icons.svg#file" />
-              </svg><span data-i18n="p.to.efu"></span>
-            </div>
-            <div class='card-body text-center'>
-              <p class="small text-muted" data-i18n="p.to.fdsc"></p>
+              <hr>
+              <div class="fw-bold mb-1" data-i18n="p.to.fil"></div>
+              <p class="small text-muted mb-1" data-i18n="p.to.fdsc"></p>
               <form class="container fw_form" method='POST' action='#' enctype='multipart/form-data'
                 id='esp_upload_form'>
                 <input type='file' name='update' id='file' onchange='sub_esp(this)' style=display:none accept='.bin'>
                 <label class='file-inputFW' id='file-input' for='file' data-i18n="p.to.cf"></label>
                 <button id="updButton" type="submit" class="btn btn-outline-warning mt-1" disabled=""
                   data-i18n="c.inst"></button>
-              </form>
-            </div>
-          </div>
-        </div>
-
-        <div class="col-sm-12 col-md-6 mb-4" hidden>
-          <div class='card'>
-            <div class="card-header fw-bold">
-              <svg class="card_icon" fill="currentColor" viewBox="0 0 16 16">
-                <use xlink:href="icons.svg#file" />
-              </svg><span data-i18n="p.to.zu"></span>
-            </div>
-            <div class='card-body card-body-update' style="padding: 0 !important;">
-              <form class="container fw_form" method='POST' action='#' enctype='multipart/form-data'
-                id='upload_form_zb'>
-                <input type='file' name='update_zb' id='file_zb' onchange='sub_zb(this)' style=display:none
-                  accept='.hex'>
-                <label class='file-inputFW' id='file-input_zb' for='file_zb' data-i18n="p.to.cf"> </label>
-                <button id="updButton_zb" type="submit" class="btn btn-outline-primary mb-2" disabled=""
-                  data-i18n="c.inst"></button>
-                <br>
-                <div class="container" style="max-width: 300px; margin-top: 30px;">
-                  <div id='prg_zb'></div>
-                  <div class='prgbarFW' id='prgbar_zb'>
-                    <div class='barFW' id='bar_zb'></div>
-                  </div>
-                </div>
               </form>
             </div>
           </div>
@@ -328,6 +293,21 @@
                 <button type="button" id="upd_zb_git" class="btn btn-outline-primary col-sm-8"
                   data-i18n="p.to.zbc"></button>
               </div>
+              <hr>
+              <div class="fw-bold mb-1" data-i18n="p.to.fil"></div>
+              <p class="small text-muted mb-1" data-i18n="p.to.zfd"></p>
+              <form class="container fw_form" method='POST' action='#' enctype='multipart/form-data'
+                id='zb_upload_form'>
+                <input type='file' name='update_zb' id='file_zb' onchange='sub_zb(this)' style=display:none
+                  accept='.bin,.hex'>
+                <label class='file-inputFW' id='file-input_zb' for='file_zb' data-i18n="p.to.cf"></label>
+                <select class="form-select form-select-sm mx-auto mb-2" id="zbUploadMode" style="max-width: 15em;">
+                  <option value="coordinator" data-i18n="md.zb.dtc"></option>
+                  <option value="router" data-i18n="md.zb.dtr"></option>
+                </select>
+                <button id="updButton_zb" type="submit" class="btn btn-outline-primary mt-1" disabled=""
+                  data-i18n="c.inst"></button>
+              </form>
             </div>
           </div>
         </div>

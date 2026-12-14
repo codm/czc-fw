@@ -118,19 +118,18 @@
     },
     "zg": {
       "fu": {
-        "f": "Wird geflasht: {{file}}",
         "fn": "Erfolgreich geflasht!",
-        "nv": "Neue Version: {{ver}}",
         "st": "Zigbee Firmware - Download startet...",
         "stf": "ZigBee Firmware - Flash startet...",
-        "er": "Löschen beendet",
         "e": {
           "dl": "Download der Firmware fehlgeschlagen. Der Funkchip wurde nicht verändert.",
           "fs": "Die Firmware-Datei konnte nicht gespeichert oder gelesen werden. Der Funkchip wurde nicht verändert.",
           "er": "Löschen des Funkchips fehlgeschlagen. Bitte die Firmware erneut installieren.",
           "wr": "Schreiben fehlgeschlagen. Der Funkchip hat jetzt keine gültige Firmware, bitte erneut installieren.",
-          "vf": "Die Prüfung nach dem Schreiben ist fehlgeschlagen. Bitte die Firmware erneut installieren."
-        }
+          "vf": "Die Prüfung nach dem Schreiben ist fehlgeschlagen. Bitte die Firmware erneut installieren.",
+          "fi": "Die Datei ist keine gültige Firmware für den Funkchip. Der Funkchip wurde nicht verändert."
+        },
+        "up": "Übertrage Datei: {{per}} %"
       }
     }
   },
@@ -307,7 +306,19 @@
         "ent": "Einträge",
         "du": "Gerätelaufzeit",
         "lt": "Ortszeit",
-        "et1": "1W Temperatur"
+        "et1": "1W Temperatur",
+        "lr": "Letzter Neustart",
+        "rr": {
+          "pwr": "Strom eingeschaltet",
+          "pin": "Reset-Taste oder Reset-Leitung",
+          "sw": "Neustart durch die Firmware (Update, Einstellung oder Knopf)",
+          "panic": "Absturz der Firmware",
+          "wdt": "Watchdog (Firmware hing)",
+          "sleep": "Aufwachen aus dem Tiefschlaf",
+          "bod": "Unterspannung",
+          "sdio": "SDIO",
+          "unk": "unbekannt"
+        }
       },
       "te": "Ethernet",
       "tm": "MQTT",
@@ -365,7 +376,6 @@
       "czv": "Überprüfen Sie die Zigbee-Version",
       "dc": "Debug-Konsole",
       "dt": "Debug-Tools",
-      "efu": "Firmware-Datei installieren",
       "egu": "CZC-Firmware",
       "esp": "ESP32",
       "fb": "Dateibrowser",
@@ -388,9 +398,8 @@
       "sc": "Systemkontrolle",
       "usb": "USB",
       "zb": "Zigbee",
-      "zu": "Zigbee-Update (in Entwicklung)",
       "saf": "Alle Versionen und Änderungen",
-      "zgu": "Funkmodul",
+      "zgu": "Funkmodul-Firmware",
       "eznr": "NVRAM löschen",
       "ulcc": "Unlearn ZigBee Router",
       "zbc": "Firmware für das Funkmodul wählen",
@@ -410,7 +419,10 @@
       },
       "fdsc": "Für Testversionen oder Geräte ohne Internetzugang. Benötigt wird die Datei czc_fw_….ota.bin.",
       "auto": "Automatische Prüfung: {{days}} um {{time}}, automatische Installation {{ai}}.",
-      "chg": "Einstellungen ändern"
+      "chg": "Einstellungen ändern",
+      "fil": "Aus Datei installieren",
+      "zfd": "Für Testversionen oder eigene Firmware. Benötigt wird eine .bin- oder .hex-Datei für diesen Funkchip.",
+      "evl": "Ereignis-Log"
     },
     "vp": {
       "hn": {

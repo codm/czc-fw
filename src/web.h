@@ -18,6 +18,8 @@ void handleSavefile();
 void handleApi();
 void handleUpdateRequest();
 void handleEspUpdateUpload();
+void handleZbUpdateUpload();
+void handleZbUpdateRequest();
 //void handleZbUpdateUpload();
 void handleNotFound();
 bool captivePortal();

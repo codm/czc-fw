@@ -956,7 +956,9 @@ function dataReplace(values, navOnly = false) {
 					break;
 				case "uptime": 			// device uptime
 					valueToSet = getReadableTime(valueToSet);
-					if (values.resetReason) valueToSet += " (" + values.resetReason + ")";
+					break;
+				case "resetCode":
+					valueToSet = i18next.t("p.st.dic.rr." + valueToSet);
 					break;
 				case "ethSpd":
 					if (valueToSet != "noConn") {
@@ -1329,10 +1331,6 @@ function connectEvents() {
 			data = i18next.t('md.zg.fu.stf');
 		}
 
-		if (e.data == "erase") {
-			data = i18next.t('md.zg.fu.er');
-		}
-
 		if (e.data == "finishFlash") {
 			data = i18next.t('md.zg.fu.fn');
 			$(".progress").addClass(classHide);
@@ -1346,25 +1344,6 @@ function connectEvents() {
 
 		$("#zbFlshPgsTxt").html(data);
 
-	}, false);
-
-	sourceEvents.addEventListener('zb.ff', function (e) {
-		let fileName = fileFromUrl(e.data);
-		if (fileName) {
-			data = i18next.t('md.zg.fu.f', { file: fileName });
-		}
-		else {
-			let ver = "Unknown";
-			if (e.data != 0) {
-				ver = e.data;
-			}
-			data = i18next.t('md.zg.fu.nv', { ver: ver });
-			setTimeout(function () {
-				espReboot();
-				restartWait();
-			}, 1250);
-		}
-		$("#zbFlshPgsTxt").html(data);
 	}, false);
 
 	sourceEvents.addEventListener('zb.fe', function (e) {
@@ -1427,7 +1406,14 @@ function reconnectEvents() {
 
 // Check if clients are connected and configure corresponding modal
 // modal gets created in HTML 
+// link: firmware URL, or a FormData with an uploaded file (Tools page, no modal open yet)
 function startZbFlash(link, fwMode) {
+	if (link instanceof FormData) {
+		$(".modal-title").text(i18next.t('md.zb.ot')).css("color", "red");
+		$(".modal-body").empty().css("color", "");
+		$(".modal-footer").html("");
+		$("#modal").modal("show");
+	}
 	$.get(apiLink + api.actions.API_CMD + "&cmd=" + api.commands.CMD_CLIENT_CHECK, function (connectedClients) {
 		if(connectedClients != 0) {
 			configureClientErrorModal();
@@ -1462,7 +1448,8 @@ function configureZigBeeFlashModal(link, fwMode) {
 			class: "my-1 text-sm-center text-danger"
 		}).appendTo(modalBody);
 
-		let fileName = fileFromUrl(link);
+		const upload = link instanceof FormData;
+		let fileName = upload ? link.get("update_zb").name : fileFromUrl(link);
 		$("<div>", {
 			text: fileName,
 			class: "my-1 text-sm-center"
@@ -1476,7 +1463,27 @@ function configureZigBeeFlashModal(link, fwMode) {
 			title: i18next.t("md.esp.fu.wm"),
 			disabled: true,
 			click: function () {
-				$.get(apiLink + api.actions.API_CMD + "&cmd=" + api.commands.CMD_ZB_FLASH + "&url=" + link + "&fwMode=" + fwMode);
+				if (upload) {
+					$.ajax({
+						url: "/updateZB?fwMode=" + fwMode,
+						type: "POST",
+						data: link,
+						contentType: false,
+						processData: false,
+						xhr: function () {
+							const xhr = new window.XMLHttpRequest();
+							xhr.upload.onprogress = function (e) {
+								if (!e.lengthComputable) return;
+								const per = Math.round(e.loaded / e.total * 100);
+								$('#zbFlshPgsTxt').text(i18next.t('md.zg.fu.up', { per: per }));
+								$("#zbFlshPrgs").removeClass("progress-bar-animated").css("width", per + '%');
+							};
+							return xhr;
+						}
+					});
+				} else {
+					$.get(apiLink + api.actions.API_CMD + "&cmd=" + api.commands.CMD_ZB_FLASH + "&url=" + link + "&fwMode=" + fwMode);
+				}
 				$(modalBtns).html("");
 				modalAddSpiner();
 				$(modalBody).html("");
@@ -2301,13 +2308,16 @@ function getURLParameter(sParam) {
 }
 
 function sub_esp(t) {
-	t = t.value.split("\\\\");
-	"" != t ? ($("#updButton").removeAttr("disabled"), localStorage.setItem("beta_feedback", 0)) : $("#updButton").prop(disbl, 1), document.getElementById("file-input").innerHTML = "   " + t[t.length - 1]
+	const name = t.files.length ? t.files[0].name : "";
+	$("#updButton").prop(disbl, !name);
+	if (name) localStorage.setItem("beta_feedback", 0);
+	document.getElementById("file-input").textContent = name || i18next.t("p.to.cf");
 }
 
 function sub_zb(t) {
-	t = t.value.split("\\\\");
-	"" != t ? $("#updButton_zb").removeAttr("disabled") : $("#updButton_zb").prop(disbl, 1), document.getElementById("file-input_zb").innerHTML = "   " + t[t.length - 1]
+	const name = t.files.length ? t.files[0].name : "";
+	$("#updButton_zb").prop(disbl, !name);
+	document.getElementById("file-input_zb").textContent = name || i18next.t("p.to.cf");
 }
 
 async function fetchReleaseData() {
@@ -2415,6 +2425,11 @@ function handleClicks() {
 
 	$(document).on('click', '#info_esp_git', function () {
 		modalConstructor("fetchGitReleases");
+	});
+
+	$(document).on('submit', '#zb_upload_form', function (e) {
+		e.preventDefault();
+		startZbFlash(new FormData(this), $("#zbUploadMode").val());
 	});
 
 	$(document).on('click', '#upd_zb_git', function () {
