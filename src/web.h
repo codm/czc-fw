@@ -11,8 +11,6 @@ void handleSecurity();
 void handleRoot();
 void handleNetwork();
 void handleMqtt();
-void handleZigbeeBSL();
-void handleZigbeeRestart();
 void handleSerial();
 void handleSavefile();
 void handleApi();

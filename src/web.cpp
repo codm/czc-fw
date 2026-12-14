@@ -196,6 +196,9 @@ void handleLoader()
     sendGzip(contTypeTextHtml, PAGE_LOADER_html_gz, PAGE_LOADER_html_gz_len);
 }
 
+static bool fromOwnPage();
+static bool mayChange();
+
 void initWebServer()
 {
     /* ----- LANG FILES | START -----*/
@@ -250,8 +253,6 @@ void initWebServer()
     /* ----- PAGES | END -----*/
     /* ----- MIST CMDs | END -----*/
     serverWeb.on("/saveParams", HTTP_POST, handleSaveParams);
-    serverWeb.on("/cmdZigRST", handleZigbeeRestart);
-    serverWeb.on("/cmdZigBSL", handleZigbeeBSL);
     serverWeb.on("/saveFile", handleSavefile);
 
     serverWeb.on("/api", handleApi);
@@ -266,7 +267,7 @@ void initWebServer()
 
     /* ----- OTA | END -----*/
 
-    const char       *headerkeys[]   = {"Content-Length", "Cookie"};
+    const char       *headerkeys[]   = {"Content-Length", "Cookie", "Origin", "Referer", "X-Requested-With"};
     constexpr size_t  headerkeyssize = sizeof(headerkeys) / sizeof(char *);
     sendEventMutex = xSemaphoreCreateMutex();
     if(sendEventMutex == NULL) {
@@ -358,6 +359,8 @@ static void espUpdateDone()
 
 void handleUpdateRequest()
 {
+    if (!mayChange())
+        return;
     serverWeb.sendHeader("Connection", "close");
     if (Update.hasError())
         serverWeb.send(HTTP_CODE_INTERNAL_SERVER_ERROR, contTypeText, Update.errorString());
@@ -372,7 +375,7 @@ static const char *zbUploadPath = "/zigbee/firmware.bin";
 // Receives a CC image (.bin or Intel .hex) for the radio chip
 void handleZbUpdateUpload()
 {
-    if (!is_authenticated())
+    if (!is_authenticated() || !fromOwnPage())
         return;
     HTTPUpload &upload = serverWeb.upload();
     if (upload.status == UPLOAD_FILE_START)
@@ -412,7 +415,7 @@ void handleZbUpdateUpload()
 // After the upload: flash the file, then the same mode switch as the update from a URL
 void handleZbUpdateRequest()
 {
-    if (!is_authenticated())
+    if (!mayChange())
         return;
     serverWeb.sendHeader("Connection", "close");
     if (!zbUploadErr.isEmpty())
@@ -436,7 +439,7 @@ void handleZbUpdateRequest()
 
 void handleEspUpdateUpload()
 {
-    if (!is_authenticated())
+    if (!is_authenticated() || !fromOwnPage())
     {
         return;
     }
@@ -486,7 +489,6 @@ void handleEvents()
             eventsClient.println ("HTTP/1.1 200 OK");
             eventsClient.println ("Content-Type: text/event-stream;");
             eventsClient.println ("Connection: close");
-            eventsClient.println ("Access-Control-Allow-Origin: *");
             eventsClient.println ("Cache-Control: no-cache");
             eventsClient.println ();
             eventsClient.flush   ();
@@ -1082,7 +1084,10 @@ void handleApi()
         // but then I'd need to modify this in ALL of the client code...
         const uint8_t action      = serverWeb.arg(argAction).toInt() + 1;
         const bool    boundsCheck = action < numFunctions;
-        apiFunctions[action * boundsCheck]();
+        void (*fn)()              = apiFunctions[action * boundsCheck];
+        if ((fn == apiCmd || fn == apiDelFile) && !mayChange())
+            return;
+        fn();
     }
     else {
         serverWeb.send(500, contTypeText, apiWrongArgs);
@@ -1091,7 +1096,7 @@ void handleApi()
 
 void handleSaveParams()
 {
-    if (!is_authenticated())
+    if (!mayChange())
         return;
     updateConfiguration(serverWeb, systemCfg, networkCfg, vpnCfg, mqttCfg);
 }
@@ -1171,7 +1176,7 @@ void handleLoginPost()
             serverWeb.sendHeader("Cache-Control", "no-cache");
 
             String token = sha1(String(systemCfg.webUser) + ":" + String(systemCfg.webPass) + ":" + serverWeb.client().remoteIP().toString());
-            serverWeb.sendHeader("Set-Cookie", "XZG_UID=" + token);
+            serverWeb.sendHeader("Set-Cookie", "XZG_UID=" + token + "; SameSite=Lax; HttpOnly");
 
             serverWeb.send(301);
             // Serial.println("Log in Successful");
@@ -1195,6 +1200,36 @@ void handleLogout()
 
     return;
 }
+// CSRF guard for requests that change something: any website the admin opens
+// can make the browser send them here. Accept only our own page: the Origin or
+// Referer host equals Host, or jQuery's X-Requested-With (a foreign page cannot
+// set it without a CORS preflight, which we never answer). Scripts: add that header.
+static bool fromOwnPage()
+{
+    if (serverWeb.hasHeader("X-Requested-With"))
+        return true;
+    String src = serverWeb.hasHeader("Origin") ? serverWeb.header("Origin") : serverWeb.header("Referer");
+    int start = src.indexOf("//");
+    if (start < 0)
+        return false; // missing, or Origin "null"
+    int end = src.indexOf('/', start + 2);
+    String host = src.substring(start + 2, end < 0 ? src.length() : end);
+    if (host.equalsIgnoreCase(serverWeb.hostHeader()))
+        return true;
+    LOGI("blocked %s from foreign page %s", serverWeb.uri().c_str(), host.c_str());
+    return false;
+}
+
+static bool mayChange()
+{
+    if (!is_authenticated())
+        return false;
+    if (fromOwnPage())
+        return true;
+    serverWeb.send(403, contTypeText, "Forbidden: request from a foreign page");
+    return false;
+}
+
 // Check if header is present and correct
 bool is_authenticated()
 {
@@ -1883,7 +1918,7 @@ void handleTools()
 
 void handleSavefile()
 {
-    if (!is_authenticated())
+    if (!mayChange())
         return;
     if (serverWeb.method() != HTTP_POST)
     {
@@ -1919,17 +1954,6 @@ void handleSavefile()
 }
 
 /* ----- Multi-tool support | START -----*/
-void handleZigbeeBSL()
-{
-    zigbeeEnableBSL();
-    serverWeb.send(HTTP_CODE_OK, contTypeText, "Zigbee BSL");
-}
-
-void handleZigbeeRestart()
-{
-    zigbeeRestart();
-    serverWeb.send(HTTP_CODE_OK, contTypeText, "Zigbee Restart");
-}
 /* ----- Multi-tool support | END -----*/
 
 String logTime()

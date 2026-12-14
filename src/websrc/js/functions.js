@@ -2029,8 +2029,9 @@ function getWifiList() {
 				} else {
 					if (data.wifi.length > 0) {
 						data.wifi.forEach((elem) => {
-							let $row = $("<tr class='ssidSelector cursor-pointer' id='" + elem.ssid + "' >").appendTo("#wifiTable");
-							$("<td>" + elem.ssid + "</td>").appendTo($row);
+							// SSIDs come from anyone in radio range: text only, never HTML
+							let $row = $("<tr class='ssidSelector cursor-pointer'>").attr("data-ssid", elem.ssid).appendTo("#wifiTable");
+							$("<td>").text(elem.ssid).appendTo($row);
 							let encryptType = "";
 							switch (elem.secure) {
 								case 2:
@@ -2069,7 +2070,7 @@ function getWifiList() {
 						$("#wifiScanPreloader").addClass(classHide);
 						clearInterval(tmrUpdWifi);
 						$(".ssidSelector").click(function (elem) {
-							$("#wifiSsid").val(elem.currentTarget.id);
+							$("#wifiSsid").val($(elem.currentTarget).attr("data-ssid"));
 							$("#wifiPass").val("");
 							$("#collapseWifiPass").collapse("show");
 						});

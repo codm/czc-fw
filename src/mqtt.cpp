@@ -359,15 +359,22 @@ void mqttConnectSetup()
 
 void connectToMqtt()
 {
+    if (mqttClient.connected())
+        return;
     if (!vars.zbFlashing)
     {
         LOGD("Connecting...");
+        // a connect that failed at once (no link) leaves the client in CONNECTING
+        // without onDisconnect, and connect() then does nothing: reset it first
+        mqttClient.disconnect(true);
         mqttClient.connect();
     }
     else
     {
         LOGD("only after ZB flash");
     }
+    // keep trying until connected; the next run returns early once it is
+    xTimerStart(mqttReconnectTimer, 0);
 }
 
 void onMqttConnect(bool sessionPresent)

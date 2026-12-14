@@ -631,6 +631,7 @@ void setup()
 
   if ((hwConfig.zb.txPin > 0) && (hwConfig.zb.rxPin > 0) && (hwConfig.zb.rstPin > 0) && (hwConfig.zb.bslPin > 0))
   {
+    Serial2.setRxBufferSize(1024); // room for a few ms of loop stall at 115200
     Serial2.begin(systemCfg.serialSpeed, SERIAL_8N1, hwConfig.zb.rxPin, hwConfig.zb.txPin); // start zigbee serial
     int BSL_PIN_MODE = 0;
     if (CCTool.begin(hwConfig.zb.rstPin, hwConfig.zb.bslPin, BSL_PIN_MODE))
@@ -753,6 +754,21 @@ static void socketKeepalive(WiFiClient &c)
   setsockopt(c.fd(), IPPROTO_TCP, TCP_KEEPCNT, &count, sizeof(count));
 }
 
+// Never block the bridge on one client. WiFiClient::write() retries up to 10 s
+// when the send buffer is full; meanwhile the UART overflows for everyone.
+// A full buffer means the client stopped reading, so drop it (Z2M reconnects).
+static void socketSend(WiFiClient &c, const uint8_t *buf, size_t len)
+{
+  int savedErrno = errno; // same reason as in socketAlive()
+  int sent = send(c.fd(), buf, len, MSG_DONTWAIT);
+  errno = savedErrno;
+  if (sent != (int)len)
+  {
+    printLogMsg("[SOCK] " + c.remoteIP().toString() + " is not reading, disconnected");
+    c.stop();
+  }
+}
+
 static IPAddress clientIp[MAX_SOCKET_CLIENTS];
 static unsigned long clientSince[MAX_SOCKET_CLIENTS];
 
@@ -797,7 +813,7 @@ void socketClientDisconnected(int client, const char *why)
 
 void printRecvSocket(size_t bytes_read, uint8_t net_buf[BUFFER_SIZE])
 {
-  char output_sprintf[2];
+  char output_sprintf[3];
   if (bytes_read > 0)
   {
     String tmpTime;
@@ -827,7 +843,7 @@ void printRecvSocket(size_t bytes_read, uint8_t net_buf[BUFFER_SIZE])
 
 void printSendSocket(size_t bytes_read, uint8_t serial_buf[BUFFER_SIZE])
 {
-  char output_sprintf[2];
+  char output_sprintf[3];
   String tmpTime;
   String buff = "";
   unsigned long timeLog = millis();
@@ -898,9 +914,7 @@ void loop(void)
 
     else if (systemCfg.workMode == WORK_MODE_NETWORK)
     {
-      uint16_t net_bytes_read = 0;
       uint8_t net_buf[BUFFER_SIZE];
-      uint16_t serial_bytes_read = 0;
       uint8_t serial_buf[BUFFER_SIZE];
 
       if (server.hasClient())
@@ -952,16 +966,12 @@ void loop(void)
         if (socketAlive(client[cln], &why))
         {
           socketClientConnected(cln, client[cln].remoteIP());
-          while (client[cln].available())
-          { // read from LAN
-            net_buf[net_bytes_read] = client[cln].read();
-            if (net_bytes_read < BUFFER_SIZE - 1)
-              net_bytes_read++;
-          } // send to Zigbee
-          Serial2.write(net_buf, net_bytes_read);
-          // print to web console
-          printRecvSocket(net_bytes_read, net_buf);
-          net_bytes_read = 0;
+          int n;
+          while ((n = client[cln].read(net_buf, BUFFER_SIZE)) > 0)
+          { // LAN -> Zigbee, in blocks so nothing is dropped
+            Serial2.write(net_buf, n);
+            printRecvSocket(n, net_buf);
+          }
         }
         else
         {
@@ -971,23 +981,16 @@ void loop(void)
         }
       }
 
-      if (Serial2.available())
-      {
-        while (Serial2.available())
-        { // read from Zigbee
-          serial_buf[serial_bytes_read] = Serial2.read();
-          if (serial_bytes_read < BUFFER_SIZE - 1)
-            serial_bytes_read++;
-        }
-        // send to LAN
+      int avail;
+      while ((avail = Serial2.available()) > 0)
+      { // Zigbee -> LAN, in blocks so nothing is dropped
+        size_t n = Serial2.read(serial_buf, min(avail, BUFFER_SIZE));
         for (byte cln = 0; cln < MAX_SOCKET_CLIENTS; cln++)
         {
           if (socketAlive(client[cln]))
-            client[cln].write(serial_buf, serial_bytes_read);
+            socketSend(client[cln], serial_buf, n);
         }
-        // print to web console
-        printSendSocket(serial_bytes_read, serial_buf);
-        serial_bytes_read = 0;
+        printSendSocket(n, serial_buf);
       }
 
       /*if (mqttCfg.enable)
