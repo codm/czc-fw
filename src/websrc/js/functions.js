@@ -1272,12 +1272,12 @@ function connectEvents() {
 	});
 
 	sourceEvents.addEventListener('zb.dw', function (e) {
-		$('#zbFlshPgsTxt').html(i18next.t('md.esp.fu.dwnl', { per: e.data }));
+		$('#zbFlshPgsTxt').html(i18next.t('md.esp.fu.dwnl', { per: Math.round(e.data) }));
 		$("#zbFlshPrgs").css("width", e.data + '%');
 	}, false);
 
 	sourceEvents.addEventListener('zb.fp', function (e) {
-		$('#zbFlshPgsTxt').html(i18next.t('md.esp.fu.flsh', { per: e.data }));
+		$('#zbFlshPgsTxt').html(i18next.t('md.esp.fu.flsh', { per: Math.round(e.data) }));
 		$("#zbFlshPrgs").css("width", e.data + '%');
 	}, false);
 
@@ -1327,7 +1327,7 @@ function connectEvents() {
 	sourceEvents.addEventListener('esp.fp', function (e) {
 		espStallWatch();
 		$('#prg').css('width', e.data + '%');
-		$('#bar').html(i18next.t('md.esp.fu.prgs', { per: e.data }));
+		$('#bar').html(i18next.t('md.esp.fu.prgs', { per: Math.round(e.data) }));
 		$("#prg").removeClass("progress-bar-animated");
 	}, false);
 
