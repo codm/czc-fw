@@ -1402,7 +1402,7 @@ function configureZigBeeFlashModal(link, fwMode) {
 		$(modalBody).html("");
 
 		$("<div>", {
-			text: i18next.t("md.esp.fu.wm"),
+			text: i18next.t("md.zg.fu.wm"),
 			class: "my-1 text-sm-center text-danger"
 		}).appendTo(modalBody);
 
@@ -1418,7 +1418,7 @@ function configureZigBeeFlashModal(link, fwMode) {
 			type: "button",
 			"class": "btn btn-warning",
 			text: i18next.t('c.sure'),
-			title: i18next.t("md.esp.fu.wm"),
+			title: i18next.t("md.zg.fu.wm"),
 			disabled: true,
 			click: function () {
 				if (upload) {

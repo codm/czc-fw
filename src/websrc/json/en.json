@@ -490,6 +490,7 @@
     "zg": {
       "fu": {
         "fn": "The firmware was successfully installed!",
+        "wm": "The radio module will be rewritten and restarts afterwards. The CZC itself stays reachable.",
         "st": "Zigbee firmware - download is starting...",
         "stf": "ZigBee firmware - flash is starting...",
         "e": {

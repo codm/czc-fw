@@ -356,7 +356,7 @@ div#ccMode {
   --modal-background-color: #adadad;
   --form-disabled-background-color: #e9ecef;
   --nav-link-color: white;
-  --nav-link-color-active: #F67E2C;
+  --nav-link-color-active: #ED661B; /* logo orange, rgb(237,102,27) */
   --link-color: #047cc3;
   --link-hover-color: #04d5ec;
   --header-color: #212227;

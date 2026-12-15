@@ -119,6 +119,7 @@
     "zg": {
       "fu": {
         "fn": "Erfolgreich geflasht!",
+        "wm": "Das Funkmodul wird neu beschrieben und startet danach neu. Der CZC selbst bleibt dabei erreichbar.",
         "st": "Zigbee Firmware - Download startet...",
         "stf": "ZigBee Firmware - Flash startet...",
         "e": {
