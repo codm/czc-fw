@@ -96,6 +96,12 @@ label.swFx {
   color: var(--nav-link-color-active);
 }
 
+/* upload and flash bars; the status page bars set their own traffic-light colour */
+:root .progress,
+:root .progress-stacked { /* :root: this file is bundled before bootstrap */
+  --bs-progress-bar-bg: var(--nav-link-color-active);
+}
+
 .card-update {
   height: 11em !important;
 }
