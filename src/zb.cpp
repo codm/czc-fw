@@ -29,9 +29,6 @@ extern struct MqttConfigStruct mqttCfg;
 
 extern LEDControl ledControl;
 
-extern const char *tempFile;
-
-size_t lastSize = 0;
 
 String tag_ZB = "[ZB]";
 
@@ -113,15 +110,6 @@ bool zbLedToggle()
     }
 }
 
-bool zigbeeErase()
-{
-    if (CCTool.eraseFlash())
-    {
-        LOGD("magic");
-        return true;
-    }
-    return false;
-}
 void nvPrgs(const String &inputMsg)
 {
     String msg = inputMsg;
@@ -135,7 +123,6 @@ void nvPrgs(const String &inputMsg)
 
 void zbEraseNV(void *pvParameters)
 {
-    vars.zbFlashing = true;
     CCTool.nvram_reset(nvPrgs);
     logClear();
     printLogMsg("NVRAM erase finish! Restart CC2652!");

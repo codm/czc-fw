@@ -35,6 +35,10 @@
 
 #define BUFFER_SIZE 256
 
+// Stored secrets leave the device only as this placeholder; saving it back keeps the stored value.
+#define SECRET_MASK "********"
+inline const char *maskSecret(const char *s) { return *s ? SECRET_MASK : ""; }
+
 // CC2652 settings (FOR BSL VALIDATION!)
 #define NEED_BSL_PIN 15  // CC2652 pin number (FOR BSL VALIDATION!)
 #define NEED_BSL_LEVEL 1 // 0-ERROR 1-LOW 2-HIGH

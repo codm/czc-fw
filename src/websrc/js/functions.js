@@ -166,40 +166,6 @@ $(document).ready(function () { //handle active nav
 	handleMsg();
 });
 
-function zbOta() {
-	let file = $("#zbFirmware")[0].files[0];
-	let reader = new FileReader();
-	let text;
-	let hex;
-	reader.onload = function (e) {
-		if (isHex(reader.result)) {
-			text = reader.result;
-
-			text.split("\n").forEach(function (line, index, arr) {
-				if (index === arr.length - 1 && line === "") return;
-				hex += text.slice(-(text.length - 9), -2).toUpperCase();
-				let hexSize = hex.split(" ").length;
-				$.get(apiLink + api.actions.API_SEND_HEX + "&hex=" + hex + "&size=" + hexSize, function (data) {
-				});
-			});
-			const hmax = 248;
-			let pos = hmax;
-			for (let index = 0; index < (hex.length / hmax); index++) {
-				pos += hmax;
-			}
-		} else {
-			alert("This file format not suported!");
-		}
-	}
-	reader.readAsText(file);
-
-}
-
-function isHex(txt) {
-	var regex = /[0-9A-Fa-f]{21}/g;
-	return regex.test(txt);
-}
-
 function copyCode() {
 	let textArea = $("#generatedFile");
 	if (!navigator.clipboard) {
@@ -268,14 +234,6 @@ function fillFileTable(files) {
 			$("<td>" + elem.size + "B</td>").appendTo($row);
 			$("<td class='text-end col-min-width'><a href='' style='text-decoration: none !important;' onClick=\"delFile(event, '" + elem.filename + "');\">" + icon_del + "</a></td>").appendTo($row);
 		}
-	});
-}
-
-function sendHex() {
-	let hex = $("#sendHex").val().toUpperCase();
-	let hexSize = hex.split(" ").length;
-	$.get(apiLink + api.actions.API_SEND_HEX + "&hex=" + hex + "&size=" + hexSize, function (data) {
-		$("#sendHex").val("");
 	});
 }
 

@@ -370,7 +370,7 @@ void loadSystemConfig(SystemConfigStruct &config)
     config.tempOffset = preferences.getInt(tempOffsetKey, 0);
     config.disableLedUSB = preferences.getBool(disableLedUSBKey, false);
     config.disableLedPwr = preferences.getBool(disableLedPwrKey, false);
-    config.refreshLogs = preferences.getInt(refreshLogsKey, 1);
+    config.refreshLogs = constrain(preferences.getInt(refreshLogsKey, 1), 1, 30);
     strlcpy(config.timeZone, preferences.getString(timeZoneKey, NTP_TIME_ZONE).c_str(), sizeof(config.timeZone));
     strlcpy(config.ntpServ1, preferences.getString(ntpServ1Key, NTP_SERV_1).c_str(), sizeof(config.ntpServ1));
     strlcpy(config.ntpServ2, preferences.getString(ntpServ2Key, NTP_SERV_2).c_str(), sizeof(config.ntpServ2));
@@ -439,7 +439,7 @@ void updateConfiguration(WebServer &serverWeb, SystemConfigStruct &configSys, Ne
 
             if (serverWeb.hasArg(refreshLogsKey))
             {
-                configSys.refreshLogs = serverWeb.arg(refreshLogsKey).toInt();
+                configSys.refreshLogs = constrain(serverWeb.arg(refreshLogsKey).toInt(), 1, 30); // 0 makes the SSE task spin
             }
 
             if (serverWeb.hasArg(hostnameKey))
@@ -554,7 +554,7 @@ void updateConfiguration(WebServer &serverWeb, SystemConfigStruct &configSys, Ne
                     configNet.wifiSsid[sizeof(configNet.wifiSsid) - 1] = '\0'; // Guarantee a null terminator at the end
                 }
 
-                if (serverWeb.arg(wifiPassKey))
+                if (serverWeb.hasArg(wifiPassKey) && serverWeb.arg(wifiPassKey) != SECRET_MASK)
                 {
                     strncpy(configNet.wifiPass, serverWeb.arg(wifiPassKey).c_str(), sizeof(configNet.wifiPass) - 1);
                     configNet.wifiPass[sizeof(configNet.wifiPass) - 1] = '\0'; // Guarantee a null terminator at the end
@@ -620,7 +620,7 @@ void updateConfiguration(WebServer &serverWeb, SystemConfigStruct &configSys, Ne
                 {
                     configVpn.wgLocalGateway.fromString(serverWeb.arg(wgLocalGatewayKey));
                 }
-                if (serverWeb.hasArg(wgLocalPrivKeyKey))
+                if (serverWeb.hasArg(wgLocalPrivKeyKey) && serverWeb.arg(wgLocalPrivKeyKey) != SECRET_MASK)
                 {
                     strncpy(configVpn.wgLocalPrivKey, serverWeb.arg(wgLocalPrivKeyKey).c_str(), sizeof(configVpn.wgLocalPrivKey) - 1);
                     configVpn.wgLocalPrivKey[sizeof(configVpn.wgLocalPrivKey) - 1] = '\0'; // Guarantee a null terminator at the end
@@ -648,14 +648,14 @@ void updateConfiguration(WebServer &serverWeb, SystemConfigStruct &configSys, Ne
                     configVpn.wgAllowedMask.fromString(serverWeb.arg(wgAllowedMaskKey));
                 }
                 configVpn.wgMakeDefault = serverWeb.hasArg(wgMakeDefaultKey) == true;
-                if (serverWeb.hasArg(wgPreSharedKeyKey))
+                if (serverWeb.hasArg(wgPreSharedKeyKey) && serverWeb.arg(wgPreSharedKeyKey) != SECRET_MASK)
                 {
                     strncpy(configVpn.wgPreSharedKey, serverWeb.arg(wgPreSharedKeyKey).c_str(), sizeof(configVpn.wgPreSharedKey) - 1);
                     configVpn.wgPreSharedKey[sizeof(configVpn.wgPreSharedKey) - 1] = '\0'; // Guarantee a null terminator at the end
                 }
 
                 configVpn.hnEnable = serverWeb.hasArg(hnEnableKey) == true;
-                if (serverWeb.hasArg(hnJoinCodeKey))
+                if (serverWeb.hasArg(hnJoinCodeKey) && serverWeb.arg(hnJoinCodeKey) != SECRET_MASK)
                 {
                     strncpy(configVpn.hnJoinCode, serverWeb.arg(hnJoinCodeKey).c_str(), sizeof(configVpn.hnJoinCode) - 1);
                     configVpn.hnJoinCode[sizeof(configVpn.hnJoinCode) - 1] = '\0'; // Guarantee a null terminator at the end
@@ -712,7 +712,7 @@ void updateConfiguration(WebServer &serverWeb, SystemConfigStruct &configSys, Ne
                 configSys.webUser[sizeof(configSys.webUser) - 1] = '\0'; // Guarantee a null terminator at the end
             }
 
-            if (serverWeb.hasArg(webPassKey))
+            if (serverWeb.hasArg(webPassKey) && serverWeb.arg(webPassKey) != SECRET_MASK)
             {
                 strncpy(configSys.webPass, serverWeb.arg(webPassKey).c_str(), sizeof(configSys.webPass) - 1);
                 configSys.webPass[sizeof(configSys.webPass) - 1] = '\0'; // Guarantee a null terminator at the end
@@ -754,7 +754,7 @@ void updateConfiguration(WebServer &serverWeb, SystemConfigStruct &configSys, Ne
             }
 
             const char *MqttPassKey = "MqttPass";
-            if (serverWeb.hasArg(MqttPassKey))
+            if (serverWeb.hasArg(MqttPassKey) && serverWeb.arg(MqttPassKey) != SECRET_MASK)
             {
                 strncpy(configMqtt.pass, serverWeb.arg(MqttPassKey).c_str(), sizeof(configMqtt.pass) - 1);
                 configMqtt.pass[sizeof(configMqtt.pass) - 1] = '\0'; // Guarantee a null terminator at the end
@@ -801,7 +801,7 @@ void serializeNetworkConfigToJson(const NetworkConfigStruct &config, JsonObject 
 {
     obj[wifiEnblKey] = config.wifiEnable;
     obj[wifiSsidKey] = config.wifiSsid;
-    obj[wifiPassKey] = config.wifiPass;
+    obj[wifiPassKey] = maskSecret(config.wifiPass);
     obj[wifiDhcpKey] = config.wifiDhcp;
     obj[wifiIpKey] = config.wifiIp.toString();
     obj[wifiMaskKey] = config.wifiMask.toString();
@@ -829,17 +829,17 @@ void serializeVpnConfigToJson(const VpnConfigStruct &config, JsonObject obj)
     obj[wgLocalSubnetKey] = config.wgLocalSubnet.toString();
     obj[wgLocalPortKey] = config.wgLocalPort;
     obj[wgLocalGatewayKey] = config.wgLocalGateway.toString();
-    obj[wgLocalPrivKeyKey] = config.wgLocalPrivKey;
+    obj[wgLocalPrivKeyKey] = maskSecret(config.wgLocalPrivKey);
     obj[wgEndAddrKey] = config.wgEndAddr;
     obj[wgEndPubKeyKey] = config.wgEndPubKey;
     obj[wgEndPortKey] = config.wgEndPort;
     obj[wgAllowedIPKey] = config.wgAllowedIP.toString();
     obj[wgAllowedMaskKey] = config.wgAllowedMask.toString();
     obj[wgMakeDefaultKey] = config.wgMakeDefault;
-    obj[wgPreSharedKeyKey] = config.wgPreSharedKey;
+    obj[wgPreSharedKeyKey] = maskSecret(config.wgPreSharedKey);
     // Husarnet
     obj[hnEnableKey] = config.hnEnable;
-    obj[hnJoinCodeKey] = config.hnJoinCode;
+    obj[hnJoinCodeKey] = maskSecret(config.hnJoinCode);
     obj[hnHostNameKey] = config.hnHostName;
     obj[hnDashUrlKey] = config.hnDashUrl;
 }
@@ -852,7 +852,7 @@ void serializeMqttConfigToJson(const MqttConfigStruct &config, JsonObject obj)
     // obj[serverIPKey] = config.serverIP.toString();
     obj[portKey] = config.port;
     obj[userKey] = config.user;
-    obj[passKey] = config.pass;
+    obj[passKey] = maskSecret(config.pass);
     obj[topicKey] = config.topic;
     obj[updateIntKey] = config.updateInt;
     obj[discoveryKey] = config.discovery;
@@ -867,7 +867,7 @@ void serializeSystemConfigToJson(const SystemConfigStruct &config, JsonObject ob
     obj[disableWebKey] = config.disableWeb;
     obj[webAuthKey] = config.webAuth;
     obj[webUserKey] = config.webUser;
-    obj[webPassKey] = config.webPass;
+    obj[webPassKey] = maskSecret(config.webPass);
     obj[fwEnabledKey] = config.fwEnabled;
     obj[fwIpKey] = config.fwIp.toString();
     obj[serialSpeedKey] = config.serialSpeed;

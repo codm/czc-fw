@@ -330,8 +330,9 @@ void mqttConnectSetup()
 
         mqttClient.setCredentials(mqttCfg.user, mqttCfg.pass);
 
-        // String topic = String(mqttCfg.topic) + "/avty";
-        // mqttClient.setWill(topic.c_str(), 1, true, "offline");
+        static String willTopic; // setWill() keeps the pointer, so the string must outlive this call
+        willTopic = String(mqttCfg.topic) + "/avty";
+        mqttClient.setWill(willTopic.c_str(), 1, true, "offline");
 
         mqttClient.setServer(mqttCfg.server, mqttCfg.port);
 
@@ -413,6 +414,9 @@ void onMqttDisconnect(AsyncMqttClientDisconnectReason reason)
 
 void onMqttMessage(char *topic, char *payload, AsyncMqttClientMessageProperties properties, size_t len, size_t index, size_t total)
 {
+    // A retained command would come back after every restart; a long or split payload would overflow the stack buffer.
+    if (properties.retain || vars.zbFlashing || len != total || len > 512)
+        return;
     String topicStr(topic);
     if (topicStr.endsWith("/cmd"))
     {

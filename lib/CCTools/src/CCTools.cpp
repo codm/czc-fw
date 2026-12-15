@@ -339,13 +339,6 @@ bool CommandInterface::_cmdCrc32(uint32_t address, unsigned long size, uint32_t 
     return _checkLastCmd();
 }
 
-bool CommandInterface::_ping()
-{
-    const u_int32_t cmd1 = 0x20;
-    _stream.write(cmd1);
-    return _wait_for_ack(1);
-}
-
 byte *CommandInterface::_cmdMemRead(uint32_t address)
 {
     const u_int32_t cmd = 0x2A;
@@ -372,23 +365,26 @@ byte *CommandInterface::_cmdMemRead(uint32_t address)
         {
             return data;
         }
+        delete[] data;
     }
-    return 0;
+    return nullptr;
 }
 
 byte *CommandInterface::_receivePacket()
 {
     byte got[2];
     // Read the initial 2 bytes which contain size and checksum
-    // The _read function should be defined elsewhere to read bytes from a communication interface.
-    _stream.readBytes(got, 2);
+    if (_stream.readBytes(got, 2) != 2 || got[0] < 3) // timeout or garbage: size - 2 would wrap
+    {
+        return nullptr;
+    }
 
     byte size = got[0];              // rcv size
     byte chks = got[1];              // rcv checksum
     byte *data = new byte[size - 2]; // Allocate buffer for the data
 
     // Now read the rest of the packet
-    if (!_stream.readBytes(data, size - 2))
+    if (_stream.readBytes(data, size - 2) != size - 2)
     {
         // Handle read error
         delete[] data; // Remember to free the memory if an error occurs
@@ -756,93 +752,69 @@ bool CCTools::detectChipInfo()
     // DEBUG_PRINTLN(chip_id, HEX);
 
     byte *device_id = _cmdMemRead(ICEPICK_DEVICE_ID);
-    // DEBUG_PRINTLN(sizeof(device_id));
-
-    uint32_t wafer_id = (((device_id[3] & 0x0F) << 16) +
-                         (device_id[2] << 8) +
-                         (device_id[1] & 0xF0)) >>
-                        4;
-    uint32_t pg_rev = (device_id[3] & 0xF0) >> 4;
-
-    // We can now detect the exact device
-
-    // DEBUG_PRINT("wafer_id: ");
-    // DEBUG_PRINTLN(wafer_id, HEX);
-    // DEBUG_PRINT("pg_rev: ");
-    // DEBUG_PRINTLN(pg_rev, HEX);
-
     byte *user_id = _cmdMemRead(FCFG_USER_ID);
-
-    // DEBUG_PRINTLN("Package: " + _getPackageString(user_id[2]));
-
-    byte protocols = user_id[1] >> 4;
-    // DEBUG_PRINT("protocols: ");
-    // DEBUG_PRINTLN(protocols, HEX);
-
     byte *flash_size = _cmdMemRead(FLASH_SIZE);
-    // DEBUG_PRINT("flash_size: ");
-    // DEBUG_PRINTLN(flash_size[0], HEX);
-
-    // byte *ram_size = _cmdMemRead(PRCM_RAMHWOPT);
-    // DEBUG_PRINT("ram_size: ");
-    // DEBUG_PRINTLN(ram_size[0], HEX);
-
     byte *ieee_b1 = _cmdMemRead(addr_ieee_address_primary + 4);
     byte *ieee_b2 = _cmdMemRead(addr_ieee_address_primary);
+    byte *b_val = nullptr, *mode_val = nullptr, *bsl_val = nullptr;
+    bool ok = false;
 
-    if (ieee_b1 == nullptr || ieee_b2 == nullptr)
+    // A bad bootloader answer gives nullptr: bail out instead of dereferencing it
+    if (device_id && user_id && flash_size && ieee_b1 && ieee_b2)
     {
-        DEBUG_PRINTLN("Error read IEEE");
-        return false;
-    }
+        uint32_t wafer_id = (((device_id[3] & 0x0F) << 16) +
+                             (device_id[2] << 8) +
+                             (device_id[1] & 0xF0)) >>
+                            4;
+        uint32_t pg_rev = (device_id[3] & 0xF0) >> 4;
+        byte protocols = user_id[1] >> 4;
 
-    String ieeeAddr;
-
-    for (int i = 3; i >= 0; --i)
-    {
-        ieeeAddr += (ieee_b1[i] < 16 ? "0" : "") + String(ieee_b1[i], HEX) + ":";
-    }
-    for (int i = 3; i >= 0; --i)
-    {
-        ieeeAddr += (ieee_b2[i] < 16 ? "0" : "") + String(ieee_b2[i], HEX) + (i > 0 ? ":" : "");
-    }
-    ieeeAddr.toUpperCase();
-
-    chip.ieee = ieeeAddr;
-
-    delete[] ieee_b1;
-    delete[] ieee_b2;
-
-    String chip_str;
-    if (protocols & PROTO_MASK_IEEE == PROTO_MASK_IEEE)
-    {
-        uint32_t test = 360372;
-        // DEBUG_PRINT(test, HEX);
-        byte *b_val = _cmdMemRead(test);
-
-        chip.hwRev = _getChipDescription(chip_id, wafer_id, pg_rev, b_val[1]);
-        int page_size = 4096;
-        if (chip.hwRev.indexOf("P7"))
+        String ieeeAddr;
+        for (int i = 3; i >= 0; --i)
         {
-            page_size = page_size * 2;
+            ieeeAddr += (ieee_b1[i] < 16 ? "0" : "") + String(ieee_b1[i], HEX) + ":";
         }
-        chip.flashSize = flash_size[0] * page_size;
+        for (int i = 3; i >= 0; --i)
+        {
+            ieeeAddr += (ieee_b2[i] < 16 ? "0" : "") + String(ieee_b2[i], HEX) + (i > 0 ? ":" : "");
+        }
+        ieeeAddr.toUpperCase();
+        chip.ieee = ieeeAddr;
 
-        test = chip.flashSize - 88 + 0xC;
-        //DEBUG_PRINT(test, HEX);
-        b_val = _cmdMemRead(test);
+        if (protocols & PROTO_MASK_IEEE)
+        {
+            b_val = _cmdMemRead(360372);
+            if (b_val)
+            {
+                chip.hwRev = _getChipDescription(chip_id, wafer_id, pg_rev, b_val[1]);
+                int page_size = 4096;
+                if (chip.hwRev.indexOf("P7") >= 0)
+                {
+                    page_size = page_size * 2;
+                }
+                chip.flashSize = flash_size[0] * page_size;
 
-        chip.modeCfg = _decodeAddr(b_val[3], b_val[2], b_val[1], b_val[0]);
-
-        uint32_t bsl_adr = chip.flashSize - 88 + 0x30;
-        //DEBUG_PRINT(bsl_adr, HEX);
-        byte *bsl_val = _cmdMemRead(bsl_adr);
-
-        chip.bslCfg = _decodeAddr(bsl_val[3], bsl_val[2], bsl_val[1], bsl_val[0]);
-
-        return true;
+                mode_val = _cmdMemRead(chip.flashSize - 88 + 0xC);
+                bsl_val = _cmdMemRead(chip.flashSize - 88 + 0x30);
+                if (mode_val && bsl_val)
+                {
+                    chip.modeCfg = _decodeAddr(mode_val[3], mode_val[2], mode_val[1], mode_val[0]);
+                    chip.bslCfg = _decodeAddr(bsl_val[3], bsl_val[2], bsl_val[1], bsl_val[0]);
+                    ok = true;
+                }
+            }
+        }
     }
-    return false;
+    else
+    {
+        DEBUG_PRINTLN("Error reading chip info");
+    }
+
+    for (byte *p : {device_id, user_id, flash_size, ieee_b1, ieee_b2, b_val, mode_val, bsl_val})
+    {
+        delete[] p;
+    }
+    return ok;
 }
 
 bool CCTools::eraseFlash()

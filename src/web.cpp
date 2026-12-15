@@ -100,7 +100,6 @@ const char *contTypeText       = "text/plain";
 const char *checked            = "true";
 const char *respHeaderName     = "respValuesArr";
 const char *respTimeZonesName  = "respTimeZones";
-const char *tempFile           = "/fw.hex";
 
 bool opened = false;
 File fwFile;
@@ -528,31 +527,6 @@ void sendGzip(const char *contentType,
                           contentLen);
 }
 
-// This isn't called from anywhere,
-// does it even work?
-void hex2bin(uint8_t *out, const char *in)
-{
-    // uint8_t sz = 0;
-    while (*in)
-    {
-        while (*in == ' ')
-            in++; // skip spaces
-        if (!*in)
-            break;
-        uint8_t c = *in >= 'a' ? *in - 'a' + 10 : *in >= 'A' ? *in - 'A' + 10
-                                                             : *in - '0';
-        in++;
-        c <<= 4;
-        if (!*in)
-            break;
-        c |= *in >= 'a' ? *in - 'a' + 10 : *in >= 'A' ? *in - 'A' + 10
-                                                      : *in - '0';
-        in++;
-        *out++ = c;
-        // sz++;
-    }
-}
-
 static void apiGetLog()
 {
     String result;
@@ -764,7 +738,11 @@ static void apiCmdZbCheckHardware(String &result)
 
 static void apiCmdEraseNvram(String &result)
 {
-    xTaskCreate(zbEraseNV, "zbEraseNV", 2048, NULL, 5, NULL);
+    if (vars.zbFlashing) // a flash or a second erase already owns the serial line
+        return;
+    vars.zbFlashing = true; // set here, not in the task: a double click must not start two
+    if (xTaskCreate(zbEraseNV, "zbEraseNV", 4096, NULL, 5, NULL) != pdPASS)
+        vars.zbFlashing = false;
 }
 
 static void apiCmdDnsCheck(String &result)
@@ -943,9 +921,9 @@ static void apiStartWifiScan()
 static void apiWifiScanStatus()
 {
     static uint8_t       timeout  = 0;
-    DynamicJsonDocument  doc(1024);
     String               result   = "";
     int16_t              scanRes  = WiFi.scanComplete();
+    DynamicJsonDocument  doc(256 + max<int>(scanRes, 0) * 128); // a fixed 1024 cut the list at about 9 networks
     const char          *scanDone = "scanDone";
 
     doc[scanDone] = false;
@@ -1023,7 +1001,7 @@ static void apiGetPage()
 static void apiGetFileList()
 {
     String fileList = "";
-    DynamicJsonDocument doc(512);
+    DynamicJsonDocument doc(4096); // 512 cut the list at about 7 files; this holds about 50
     JsonArray files = doc.createNestedArray("files");
     File root = LittleFS.open("/");
     File file = root.openNextFile();
@@ -1363,7 +1341,7 @@ void handleNetwork()
         doc[wifiEnblKey] = checked;
     }
     doc[wifiSsidKey] = String(networkCfg.wifiSsid);
-    doc[wifiPassKey] = String(networkCfg.wifiPass);
+    doc[wifiPassKey] = maskSecret(networkCfg.wifiPass);
     if (networkCfg.wifiDhcp)
     {
         doc[wifiDhcpKey] = checked;
@@ -1449,7 +1427,7 @@ void handleNetwork()
     doc[wgLocalSubnetKey]  = vpnCfg.wgLocalSubnet.toString();
     doc[wgLocalPortKey]    = vpnCfg.wgLocalPort;
     doc[wgLocalGatewayKey] = vpnCfg.wgLocalGateway.toString();
-    doc[wgLocalPrivKeyKey] = vpnCfg.wgLocalPrivKey;
+    doc[wgLocalPrivKeyKey] = maskSecret(vpnCfg.wgLocalPrivKey);
     doc[wgEndAddrKey]      = vpnCfg.wgEndAddr;
     doc[wgEndPubKeyKey]    = vpnCfg.wgEndPubKey;
     doc[wgEndPortKey]      = vpnCfg.wgEndPort;
@@ -1459,13 +1437,13 @@ void handleNetwork()
     {
         doc[wgMakeDefaultKey] = checked;
     }
-    doc[wgPreSharedKeyKey] = vpnCfg.wgPreSharedKey;
+    doc[wgPreSharedKeyKey] = maskSecret(vpnCfg.wgPreSharedKey);
 
     if (vpnCfg.hnEnable)
     {
         doc[hnEnableKey] = checked;
     }
-    doc[hnJoinCodeKey] = vpnCfg.hnJoinCode;
+    doc[hnJoinCodeKey] = maskSecret(vpnCfg.hnJoinCode);
     doc[hnHostNameKey] = vpnCfg.hnHostName;
     doc[hnDashUrlKey]  = vpnCfg.hnDashUrl;
 
@@ -1537,7 +1515,7 @@ void handleMqtt()
     doc["serverMqtt"]    = mqttCfg.server;
     doc["portMqtt"]      = mqttCfg.port;
     doc["userMqtt"]      = mqttCfg.user;
-    doc["passMqtt"]      = mqttCfg.pass;
+    doc["passMqtt"]      = maskSecret(mqttCfg.pass);
     doc["topicMqtt"]     = mqttCfg.topic;
     doc["intervalMqtt"]  = mqttCfg.updateInt;
     doc["mqttReconnect"] = mqttCfg.reconnectInt;
@@ -1905,7 +1883,7 @@ void handleTools()
         doc[webAuthKey] = checked;
     }
     doc[webUserKey] = (String)systemCfg.webUser;
-    doc[webPassKey] = (String)systemCfg.webPass;
+    doc[webPassKey] = maskSecret(systemCfg.webPass);
     if (systemCfg.fwEnabled)
     {
         doc[fwEnabledKey] = checked;
