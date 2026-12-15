@@ -411,7 +411,33 @@ void handleZbUpdateUpload()
     }
 }
 
-// After the upload: flash the file, then the same mode switch as the update from a URL
+// The chip decides the role: Z-Stack coordinator firmware answers ZNP, router firmware does not.
+// The file name (Koenkk's contain "coordinator" or "router") only says what to expect, so a
+// coordinator image that stays silent is reported as an error instead of becoming a router.
+static void setZbRoleAfterUpload(const String &fileName)
+{
+    String name = fileName;
+    name.toLowerCase();
+    systemCfg.zbRole = COORDINATOR; // zbFwCheck() only asks the chip in coordinator mode
+    if (zbFwCheck())
+    {
+        if (vars.connectedClients == 0)
+            ledControl.powerLED.mode = LED_BLINK_1Hz;
+        saveSystemConfig(systemCfg);
+    }
+    else if (name.indexOf("coordinator") >= 0)
+    {
+        saveSystemConfig(systemCfg); // stays coordinator, the status page shows the failed install
+        zbFlashError("nr", fileName);
+    }
+    else
+    {
+        printLogMsg("[ZB] No Z-Stack answer, set to router firmware");
+        changeZbMode("router");
+    }
+}
+
+// After the upload: flash the file, then detect the role
 void handleZbUpdateRequest()
 {
     if (!mayChange())
@@ -433,7 +459,7 @@ void handleZbUpdateRequest()
     serverWeb.send(HTTP_CODE_OK, contTypeText, "Upload OK, flashing");
     // file errors were caught during the upload; a failure here happens after the erase
     if (flashZigbeeFile(zbUploadPath, zbUploadName.c_str(), CCTool))
-        changeZbMode(serverWeb.arg(argFwMode));
+        setZbRoleAfterUpload(zbUploadName);
 }
 
 void handleEspUpdateUpload()

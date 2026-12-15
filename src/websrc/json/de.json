@@ -127,7 +127,8 @@
           "er": "Löschen des Funkchips fehlgeschlagen. Bitte die Firmware erneut installieren.",
           "wr": "Schreiben fehlgeschlagen. Der Funkchip hat jetzt keine gültige Firmware, bitte erneut installieren.",
           "vf": "Die Prüfung nach dem Schreiben ist fehlgeschlagen. Bitte die Firmware erneut installieren.",
-          "fi": "Die Datei ist keine gültige Firmware für den Funkchip. Der Funkchip wurde nicht verändert."
+          "fi": "Die Datei ist keine gültige Firmware für den Funkchip. Der Funkchip wurde nicht verändert.",
+          "nr": "Die Firmware wurde geschrieben, der Funkchip antwortet aber nicht als Koordinator. Bitte prüfen, ob die Datei zu diesem Funkchip passt, und die Firmware erneut installieren."
         },
         "up": "Übertrage Datei: {{per}} %"
       }

@@ -1423,7 +1423,7 @@ function configureZigBeeFlashModal(link, fwMode) {
 			click: function () {
 				if (upload) {
 					$.ajax({
-						url: "/updateZB?fwMode=" + fwMode,
+						url: "/updateZB",
 						type: "POST",
 						data: link,
 						contentType: false,
@@ -2389,7 +2389,7 @@ function handleClicks() {
 
 	$(document).on('submit', '#zb_upload_form', function (e) {
 		e.preventDefault();
-		startZbFlash(new FormData(this), $("#zbUploadMode").val());
+		startZbFlash(new FormData(this));
 	});
 
 	$(document).on('click', '#upd_zb_git', function () {

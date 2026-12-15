@@ -17,7 +17,7 @@ label.swFx {
   height: 100px;
   border-radius: 50%;
   border: 16px solid;
-  border-color: var(--link-color) #0000;
+  border-color: var(--nav-link-color-active) #0000; /* cod.m orange */
   animation: s1 0.5s infinite;
 }
 
@@ -93,7 +93,7 @@ label.swFx {
 }
 
 .spinner-color {
-  color: var(--link-color);
+  color: var(--nav-link-color-active);
 }
 
 .card-update {

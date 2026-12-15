@@ -498,7 +498,8 @@
           "er": "Erasing the radio chip failed. Please install the firmware again.",
           "wr": "Writing failed. The radio chip has no valid firmware now, please install it again.",
           "vf": "The check after writing failed. Please install the firmware again.",
-          "fi": "The file is not a valid firmware for the radio chip. The radio chip was not changed."
+          "fi": "The file is not a valid firmware for the radio chip. The radio chip was not changed.",
+          "nr": "The firmware was written, but the radio chip does not answer as a coordinator. Please check that the file matches this radio chip and install the firmware again."
         },
         "up": "Uploading file: {{per}} %"
       }
