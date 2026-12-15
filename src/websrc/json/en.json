@@ -66,7 +66,7 @@
         "scc": "Socket",
         "sccn": "No connection",
         "sccy": "{{count}} clients",
-        "fwer": "Faulty firmware installation",
+        "fwer": "The radio chip did not report its version at startup. This is the stored value.",
         "su": "Connection time",
         "zfs": "Flash size",
         "zie": "IEEE"
@@ -435,6 +435,7 @@
         "vgds": "Downloading {{ver}} …",
         "ucr": "Done. The CZC is restarting …",
         "prgs": "Installing: {{per}} %",
+        "stl": "No progress for a minute. The update is probably stuck. After a restart the CZC keeps running the previous firmware.",
         "dwnl": "Downloading firmware: {{per}} %",
         "flsh": "Updating firmware: {{per}} %",
         "gvt": "CZC firmware versions",

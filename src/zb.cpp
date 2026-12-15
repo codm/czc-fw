@@ -40,7 +40,7 @@ bool zbFwCheck()
     if(systemCfg.zbRole != COORDINATOR) return true;
 
     // Z-Stack needs a few seconds after a reset before it answers (20250321: ~2 s,
-    // 20261207: ~6 s). Reset once if the first try fails, then poll without
+    // 20261207: 6-10 s). Reset once if the first try fails, then poll without
     // resetting again: every reset would restart that wait.
     if (CCTool.checkFirmwareVersion()) // resets once itself if the CC was left in BSL
     {
@@ -48,7 +48,7 @@ bool zbFwCheck()
         return true;
     }
     CCTool.restart();
-    const unsigned long timeoutMs = 15000;
+    const unsigned long timeoutMs = 30000; // 10 s seen in the field, keep a margin
     unsigned long start = millis();
     while (millis() - start < timeoutMs)
     {

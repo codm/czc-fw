@@ -1186,6 +1186,18 @@ function restartWait(params) {
 }
 
 let espRestarting = false;
+let espStallTmr = null;
+// A hung download shows no error on its own: the bar just stops. Say so after a minute without progress.
+function espStallWatch() {
+	clearTimeout(espStallTmr);
+	espStallTmr = setTimeout(function () {
+		if (!$('#bar').length) return; // modal already closed
+		$(modalBtns).html("");
+		$('#prg').removeClass("progress-bar-animated");
+		$('#bar').text(i18next.t('md.esp.fu.stl')).css("color", "red");
+		modalAddClose();
+	}, 60000);
+}
 let espExpectedVer = null; // version an ESP update should come back with, if known
 
 // "code|detail" from the firmware -> translated text plus the detail
@@ -1313,6 +1325,7 @@ function connectEvents() {
 
 
 	sourceEvents.addEventListener('esp.fp', function (e) {
+		espStallWatch();
 		$('#prg').css('width', e.data + '%');
 		$('#bar').html(i18next.t('md.esp.fu.prgs', { per: e.data }));
 		$("#prg").removeClass("progress-bar-animated");
@@ -1320,12 +1333,14 @@ function connectEvents() {
 
 	sourceEvents.addEventListener('esp.fi', function (e) {
 		if (e.data == "restart") {
+			clearTimeout(espStallTmr);
 			$('#bar').html(i18next.t('md.esp.fu.ucr')).css("color", "green");
 			restartWait({ ver: espExpectedVer });
 		}
 	}, false);
 
 	sourceEvents.addEventListener('esp.fe', function (e) {
+		clearTimeout(espStallTmr);
 		$(modalBtns).html("");
 		$(".progress").addClass(classHide);
 		$('#bar').text(fwErrorText('md.esp.fu.e.', e.data)).css("color", "red");
@@ -1455,7 +1470,7 @@ function configureZigBeeFlashModal(link, fwMode) {
 					append: $("<div>", {
 						"class": "progress-bar progress-bar-striped progress-bar-animated",
 						id: "zbFlshPrgs",
-						style: "width: 100%; background-color: var(--link-color);"
+						style: "width: 100%;"
 					})
 				}).appendTo(modalBody);
 			}
@@ -1695,10 +1710,11 @@ function modalConstructor(type, params) {
 						append: $("<div>", {
 							"class": "progress-bar progress-bar-striped progress-bar-animated",
 							id: "prg",
-							style: "width: 100%; background-color: var(--link-color);"
+							style: "width: 100%;"
 						})
 					}).appendTo(modalBody);
 					espExpectedVer = action == 2 ? params.ver : null;
+					espStallWatch();
 					if (action == 1) {
 						$.ajax({
 							url: "/update",

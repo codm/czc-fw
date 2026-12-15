@@ -504,12 +504,9 @@ void handleEvents()
 {
     if (is_authenticated())
     {
-        if (eventsClient)
-        {
-            eventsClient.stop();
-        }
+        eventsClient.stop(); // one stream at a time, the newest page wins
         eventsClient = serverWeb.client();
-        if (eventsClient)
+        if (eventsClient.fd() >= 0) // same stale-errno trap as in sendEvent()
         {
             eventsClient.println ("HTTP/1.1 200 OK");
             eventsClient.println ("Content-Type: text/event-stream;");
@@ -531,9 +528,13 @@ void sendEventSafe(const char *event, const String data) {
     }
 }
 
+// Not `if (eventsClient)`: connected() runs recv(fd, 0 bytes), which leaves errno as it was.
+// A stale ECONNRESET/ENOTCONN (e.g. from the HTTPS download of an update) then marks the one
+// shared client dead for good and write() drops every event: no update progress in the UI.
+// The fd check is enough; write() stops the client itself on a real send error.
 void sendEvent(const char *event, const String data)
 {
-    if (eventsClient)
+    if (eventsClient.fd() >= 0)
     {
         eventsClient.print(String("event: ") + event + "\n");
         eventsClient.print(String("data: ") + data + "\n\n");
