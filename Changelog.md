@@ -1,5 +1,19 @@
 # Changelog
 
+## [V2.2.0] - 15-12-2026
+- The firmware page has a new layout. The coordinator and the radio module each have their own card, and each card has an "Install from file" section. The radio module firmware can be installed from a .bin or .hex file, and the coordinator detects by itself whether it is coordinator or router firmware. A link leads to the step by step guide.
+- Firmware updates are more reliable. Every step is checked, the radio module firmware is verified after flashing, and failures are shown in the web interface. Newer Z-Stack versions are detected correctly.
+- The update check no longer interrupts the Zigbee connection.
+- Improved the stability of the Zigbee connection. No data is lost at high traffic, and a client that stops responding no longer blocks the others.
+- Improved security in the web interface: passwords and keys are no longer shown in the browser, other web pages can no longer change settings, and Wi-Fi names from the scan are displayed safely.
+- Scripts that change settings or start updates through the API must now send the header X-Requested-With.
+- The fallback access point now closes reliably once the network is back.
+- MQTT reconnects reliably, ignores retained commands, and reports the coordinator as offline after a power cut.
+- The Wi-Fi scan shows all networks found.
+- Status page: new row "Last restart" with the reason for the last restart.
+- Debug tools: new button "Event log".
+- The loading animation is now orange.
+
 ## [V2.1.5] - 08-12-2026
 - Fixed Wi-Fi with DHCP: since V2.1.3 the coordinator got no IP address over Wi-Fi after a restart (the log showed "IP: 255.255.255.255"). Wi-Fi with a static IP and LAN were not affected.
 - The update check now only offers Zigbee firmware. Before, it could offer an OpenThread release, which must not be installed as an update. It also no longer fails because the release list has grown too large.
