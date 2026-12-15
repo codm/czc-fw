@@ -1,5 +1,9 @@
 # Changelog
 
+## [V2.2.1] - 15-12-2026
+- Corrected the warning when installing radio module firmware: only the radio module restarts, not the coordinator.
+- The orange in the web interface now matches the logo, including the progress bars and the login page.
+
 ## [V2.2.0] - 15-12-2026
 - The firmware page has a new layout. The coordinator and the radio module each have their own card, and each card has an "Install from file" section. The radio module firmware can be installed from a .bin or .hex file, and the coordinator detects by itself whether it is coordinator or router firmware. A link leads to the step by step guide.
 - Firmware updates are more reliable. Every step is checked, the radio module firmware is verified after flashing, and failures are shown in the web interface. Newer Z-Stack versions are detected correctly.
