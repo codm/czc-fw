@@ -7,6 +7,8 @@
 #include <CCTools.h>
 #include <esp_task_wdt.h>
 #include <CronAlarms.h>
+#include <esp_netif.h>
+#include <lwip/dns.h>
 // #include <Husarnet.h> //not available now
 
 #include "config.h"
@@ -487,6 +489,19 @@ void nmDeactivate()
   setLedsDisable();
 }
 
+// Set only the DNS server. WiFi/ETH.config() would also stop DHCP: that releases the
+// address for a moment and lwIP aborts every TCP connection (Z2M/ioBroker drop).
+static void setDnsOnly(const char *ifkey, IPAddress dns)
+{
+  esp_netif_t *netif = esp_netif_get_handle_from_ifkey(ifkey);
+  if (!netif)
+    return;
+  esp_netif_dns_info_t info = {};
+  info.ip.type = ESP_IPADDR_TYPE_V4;
+  info.ip.u_addr.ip4.addr = static_cast<uint32_t>(dns);
+  esp_netif_set_dns_info(netif, ESP_NETIF_DNS_MAIN, &info);
+}
+
 bool checkDNS(bool setup)
 {
   const char *wifiKey = "WiFi";
@@ -525,8 +540,10 @@ bool checkDNS(bool setup)
       {
         if (vars.savedWifiDNS)
         {
-          WiFi.config(WiFi.localIP(), WiFi.gatewayIP(), WiFi.subnetMask(), vars.savedWifiDNS);
-          snprintf(buffer, sizeof(buffer), "%s %s %s - %s", dnsTagKey, restoredKey, wifiKey, vars.savedWifiDNS.toString().c_str());
+          char was[48];
+          strlcpy(was, ipaddr_ntoa(dns_getserver(0)), sizeof(was)); // may be IPv6 (router advertisement)
+          setDnsOnly("WIFI_STA_DEF", vars.savedWifiDNS);
+          snprintf(buffer, sizeof(buffer), "%s %s %s - %s (was %s)", dnsTagKey, restoredKey, wifiKey, vars.savedWifiDNS.toString().c_str(), was);
           printLogMsg(buffer);
         }
       }
@@ -562,8 +579,10 @@ bool checkDNS(bool setup)
       {
         if (vars.savedEthDNS)
         {
-          ETH.config(ETH.localIP(), ETH.gatewayIP(), ETH.subnetMask(), vars.savedEthDNS);
-          snprintf(buffer, sizeof(buffer), "%s %s %s - %s", dnsTagKey, restoredKey, ethKey, vars.savedEthDNS.toString().c_str());
+          char was[48];
+          strlcpy(was, ipaddr_ntoa(dns_getserver(0)), sizeof(was)); // may be IPv6 (router advertisement)
+          setDnsOnly("ETH_DEF", vars.savedEthDNS);
+          snprintf(buffer, sizeof(buffer), "%s %s %s - %s (was %s)", dnsTagKey, restoredKey, ethKey, vars.savedEthDNS.toString().c_str(), was);
           printLogMsg(buffer);
         }
       }
