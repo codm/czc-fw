@@ -1,5 +1,10 @@
 # Changelog
 
+## [V2.2.2] - 21-12-2026
+- Fixed the short connection drop at the time of the update check. Restoring the DNS server reset the network interface, so Zigbee2MQTT and ioBroker lost the connection. Now only the DNS server is set, and the log also shows which DNS server was set before.
+- The coordinator now waits up to 30 seconds for the radio module after a restart. Newer Z-Stack versions need about 10 seconds.
+- Web interface: the update progress is shown reliably again, a stuck update is reported, and several display details were improved.
+
 ## [V2.2.1] - 15-12-2026
 - Corrected the warning when installing radio module firmware: only the radio module restarts, not the coordinator.
 - The orange in the web interface now matches the logo, including the progress bars and the login page.
