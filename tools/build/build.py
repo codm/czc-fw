@@ -25,11 +25,11 @@ def get_last_git_tag():
 def after_build(source, target, env):
     time.sleep(2)
     shutil.copy(firmware_source, "bin/firmware.bin")
-    for f in glob("bin/XZG*.bin"):
+    for f in glob("bin/czc-fw.full.bin"):
         os.unlink(f)
 
     exit_code = call(
-        "python tools/build/merge_bin_esp.py --output_folder ./bin --output_name XZG.full.bin --bin_path bin/bootloader_dio_40m.bin bin/firmware.bin bin/partitions.bin --bin_address 0x1000 0x10000 0x8000",
+        "python tools/build/merge_bin_esp.py --output_folder ./bin --output_name czc-fw.full.bin --bin_path bin/bootloader_dio_40m.bin bin/firmware.bin bin/partitions.bin --bin_address 0x1000 0x10000 0x8000",
         shell=True,
     )
 
@@ -46,7 +46,7 @@ def after_build(source, target, env):
     NEW_NAME_FULL = NEW_NAME_BASE + ".full.bin"
     NEW_NAME_OTA = NEW_NAME_BASE + ".ota.bin"
 
-    shutil.move("bin/XZG.full.bin", NEW_NAME_FULL)
+    shutil.move("bin/czc-fw.full.bin", NEW_NAME_FULL)
     shutil.move("bin/firmware.bin", NEW_NAME_OTA)
 
     print("")
