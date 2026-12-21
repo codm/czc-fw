@@ -653,7 +653,7 @@ main {
   }
 }
 
-a {
+a:not(.btn) { /* links styled as buttons keep the Bootstrap button colours */
   color: var(--nav-link-color-active) !important;
   text-decoration: none !important;
 
